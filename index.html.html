@@ -1,0 +1,1857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kiln Morning Downtime Report &amp; Dashboard</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    :root {
+      --app-bg: #f1f5f9;
+      --app-surface: #ffffff;
+      --app-surface-2: #f8fafc;
+      --app-border: #e2e8f0;
+      --app-text: #0f172a;
+      --app-muted: #64748b;
+    }
+    html, body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--app-bg);
+      color: var(--app-text);
+      transition: background-color 0.25s ease, color 0.2s ease;
+    }
+    body.theme-dark {
+      --app-bg: #0f172a;
+      --app-surface: #1e293b;
+      --app-surface-2: #0f172a;
+      --app-border: #334155;
+      --app-text: #f1f5f9;
+      --app-muted: #94a3b8;
+    }
+    body.theme-dark header,
+    body.theme-dark .bg-white {
+      background-color: var(--app-surface) !important;
+      color: var(--app-text);
+    }
+    body.theme-dark .bg-slate-50,
+    body.theme-dark .bg-slate-100 {
+      background-color: #273549 !important;
+    }
+    body.theme-dark .border-slate-200,
+    body.theme-dark .border-slate-300,
+    body.theme-dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+      border-color: var(--app-border) !important;
+    }
+    body.theme-dark .text-slate-900,
+    body.theme-dark .text-slate-800 {
+      color: #f8fafc !important;
+    }
+    body.theme-dark .text-slate-700,
+    body.theme-dark .text-slate-600 {
+      color: #cbd5e1 !important;
+    }
+    body.theme-dark .text-slate-500,
+    body.theme-dark .text-slate-400 {
+      color: #94a3b8 !important;
+    }
+    body.theme-dark input:not([type="checkbox"]):not([type="color"]),
+    body.theme-dark textarea {
+      background-color: #0f172a !important;
+      color: #f8fafc !important;
+      border-color: #475569 !important;
+    }
+    body.theme-dark .wa-bg {
+      background-color: #0b141a;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+    }
+    body.theme-dark .wa-bubble {
+      background: #005c4b;
+      color: #e9edef !important;
+    }
+    body.theme-dark .wa-bubble * {
+      color: #e9edef !important;
+    }
+    body.theme-dark .range-btn {
+      color: #e2e8f0;
+      border-color: #475569;
+    }
+    body.theme-dark .range-btn.active {
+      background: #3b82f6;
+      border-color: #3b82f6;
+      color: #ffffff;
+    }
+    .theme-swatch {
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .theme-swatch:hover {
+      transform: scale(1.1);
+    }
+    .theme-swatch.active {
+      box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #2563eb;
+    }
+    .kiln-pill.running {
+      background: #16a34a;
+      color: #ffffff;
+      border-color: #16a34a;
+    }
+    .kiln-pill.stopped {
+      background: #f1f5f9;
+      color: #64748b;
+      border-color: #cbd5e1;
+    }
+    body.theme-dark .kiln-pill.stopped {
+      background: #0f172a;
+      color: #94a3b8;
+      border-color: #475569;
+    }
+    .wa-bg {
+      background-color: #efeae2;
+      background-image: radial-gradient(rgba(15, 23, 42, 0.05) 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+    .wa-bubble {
+      background: #dcf8c6;
+      border-radius: 14px 4px 14px 14px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    }
+    .tab-btn.active {
+      background: #0f172a;
+      color: #ffffff;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+    }
+    .range-btn.active {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+    .toast-enter {
+      animation: slideUp 0.22s ease-out;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(14px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 0.6;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center text-white shadow-sm shrink-0">
+          <i data-lucide="flame" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 leading-tight">
+            Kiln Morning Report
+          </h1>
+          <p class="text-xs text-slate-500 flex items-center gap-1.5">
+            <span>Daily MD WhatsApp &amp; Downtime Tracker</span>
+            <span class="hidden sm:inline text-slate-300">•</span>
+            <span id="headerRecordCount" class="hidden sm:inline font-medium text-slate-600">0 reports</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl" role="tablist">
+        <button id="tab-entry" data-tab="entry" class="tab-btn active px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+          <i data-lucide="clipboard-edit" class="w-4 h-4"></i>
+          <span>Daily Entry</span>
+        </button>
+        <button id="tab-dashboard" data-tab="dashboard" class="tab-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1.5 transition">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span>Dashboard</span>
+        </button>
+        <button id="tab-history" data-tab="history" class="tab-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1.5 transition">
+          <i data-lucide="history" class="w-4 h-4"></i>
+          <span>History</span>
+        </button>
+      </nav>
+
+      <!-- Theme Switcher Button -->
+      <div class="relative">
+        <button id="btnThemeToggle" type="button" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition" title="Change background theme &amp; colors">
+          <i data-lucide="palette" class="w-4 h-4 text-blue-600"></i>
+          <span class="hidden sm:inline">Theme</span>
+        </button>
+
+        <!-- Theme Popover -->
+        <div id="themePanel" class="hidden absolute right-0 mt-2 w-72 bg-white rounded-2xl border border-slate-200 shadow-xl p-4 z-50 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-700">Background Theme</span>
+            <button id="btnCloseTheme" type="button" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <div class="grid grid-cols-3 gap-2" id="themePresets">
+            <button type="button" data-theme="slate" class="theme-preset-btn flex flex-col items-center gap-1 p-2 rounded-xl border border-slate-200 hover:border-blue-400 transition">
+              <span class="theme-swatch w-7 h-7 rounded-full border border-slate-300" style="background:#f1f5f9"></span>
+              <span class="text-[11px] font-semibold text-slate-700">Slate</span>
+            </button>
+            <button type="button" data-theme="dark" class="theme-preset-btn flex flex-col items-center gap-1 p-2 rounded-xl border border-slate-200 hover:border-blue-400 transition">
+              <span class="theme-swatch w-7 h-7 rounded-full border border-slate-600" style="background:#0f172a"></span>
+              <span class="text-[11px] font-semibold text-slate-700">Dark</span>
+            </button>
+            <button type="button" data-theme="ocean" class="theme-preset-btn flex flex-col items-center gap-1 p-2 rounded-xl border border-slate-200 hover:border-blue-400 transition">
+              <span class="theme-swatch w-7 h-7 rounded-full border border-sky-300" style="background:#e0f2fe"></span>
+              <span class="text-[11px] font-semibold text-slate-700">Ocean</span>
+            </button>
+            <button type="button" data-theme="mint" class="theme-preset-btn flex flex-col items-center gap-1 p-2 rounded-xl border border-slate-200 hover:border-blue-400 transition">
+              <span class="theme-swatch w-7 h-7 rounded-full border border-emerald-300" style="background:#dcfce7"></span>
+              <span class="text-[11px] font-semibold text-slate-700">Mint</span>
+            </button>
+            <button type="button" data-theme="sand" class="theme-preset-btn flex flex-col items-center gap-1 p-2 rounded-xl border border-slate-200 hover:border-blue-400 transition">
+              <span class="theme-swatch w-7 h-7 rounded-full border border-amber-300" style="background:#fef3c7"></span>
+              <span class="text-[11px] font-semibold text-slate-700">Warm</span>
+            </button>
+            <button type="button" data-theme="rose" class="theme-preset-btn flex flex-col items-center gap-1 p-2 rounded-xl border border-slate-200 hover:border-blue-400 transition">
+              <span class="theme-swatch w-7 h-7 rounded-full border border-rose-300" style="background:#ffe4e6"></span>
+              <span class="text-[11px] font-semibold text-slate-700">Rose</span>
+            </button>
+          </div>
+          <div class="pt-2 border-t border-slate-200 flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-semibold text-slate-700">Custom Color</div>
+              <div class="text-[10px] text-slate-500">Pick any background color</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="customBgPicker" type="color" value="#f1f5f9" class="w-9 h-9 rounded-lg border border-slate-300 cursor-pointer p-0.5 bg-transparent" />
+              <button id="btnResetTheme" type="button" class="text-[11px] font-semibold text-blue-600 hover:underline">Reset</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 flex-1">
+
+    <!-- ==================== VIEW 1: DAILY ENTRY & WHATSAPP ==================== -->
+    <section id="view-entry" class="space-y-5">
+
+      <!-- Date & Quick Actions Strip -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <div>
+            <label for="reportDate" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Report Date</label>
+            <input id="reportDate" type="date" class="px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500" />
+          </div>
+          <div class="flex items-end gap-2 pt-4">
+            <button id="btnNewToday" type="button" class="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold flex items-center gap-1.5 transition">
+              <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
+              <span>Today</span>
+            </button>
+            <button id="btnLoadPrev" type="button" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition" title="Copy targets, product & cycle times from latest saved day">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>Copy Prev Setup</span>
+            </button>
+            <button id="btnClearOutputs" type="button" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition" title="Clear achieved values & reasons for a fresh entry">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+              <span>Clear Values</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Total Banner -->
+        <div class="grid grid-cols-3 gap-3 sm:gap-5 bg-slate-50 rounded-xl px-4 py-2.5 border border-slate-200">
+          <div>
+            <div class="text-[11px] font-medium text-slate-500">Total Target</div>
+            <div id="liveTotalTarget" class="text-sm sm:text-base font-bold text-slate-900">0 Sqm</div>
+          </div>
+          <div>
+            <div class="text-[11px] font-medium text-slate-500">Achieved</div>
+            <div id="liveTotalAchieved" class="text-sm sm:text-base font-bold text-blue-700">0 Sqm</div>
+          </div>
+          <div>
+            <div class="text-[11px] font-medium text-slate-500">Achievement</div>
+            <div id="liveTotalPct" class="text-sm sm:text-base font-extrabold text-emerald-600">0.0%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Current Month Live Totals Strip -->
+      <div class="bg-white rounded-2xl border border-slate-200 px-4 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2 text-xs font-bold text-slate-700">
+          <span class="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200" id="entryMonthLabel">Dec 2026</span>
+          <span class="text-slate-500 font-medium">Current Month Totals:</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-4 text-xs">
+          <span>Target: <strong id="entryMonthTarget" class="text-slate-900">0 Sqm</strong></span>
+          <span>Achieved: <strong id="entryMonthAchieved" class="text-blue-700">0 Sqm</strong></span>
+          <span>Efficiency: <strong id="entryMonthPct" class="text-emerald-600">0.0%</strong></span>
+          <span class="text-slate-500" id="entryMonthDays">0 days</span>
+          <button type="button" id="btnEntryViewMonth" class="text-blue-600 hover:underline font-semibold">Open Month Dashboard →</button>
+        </div>
+      </div>
+
+      <!-- Running Kilns Quick Selector Bar -->
+      <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5 mr-1">
+            <i data-lucide="power" class="w-3.5 h-3.5 text-emerald-600"></i>
+            Running Kilns:
+          </span>
+          <button type="button" id="pill-k3" data-kiln="k3" class="kiln-pill running px-3 py-1.5 rounded-full border text-xs font-bold flex items-center gap-1.5 transition">
+            <span class="w-2 h-2 rounded-full bg-current opacity-80"></span>
+            <span>Line 03 (K3)</span>
+          </button>
+          <button type="button" id="pill-k4" data-kiln="k4" class="kiln-pill running px-3 py-1.5 rounded-full border text-xs font-bold flex items-center gap-1.5 transition">
+            <span class="w-2 h-2 rounded-full bg-current opacity-80"></span>
+            <span>Line 04 (K4)</span>
+          </button>
+          <button type="button" id="pill-k1" data-kiln="k1" class="kiln-pill stopped px-3 py-1.5 rounded-full border text-xs font-bold flex items-center gap-1.5 transition">
+            <span class="w-2 h-2 rounded-full bg-current opacity-80"></span>
+            <span>Kiln 01 (K1)</span>
+          </button>
+        </div>
+        <div class="text-[11px] font-medium text-slate-500 flex items-center gap-1.5">
+          <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span>Tap to turn ON/OFF — WhatsApp sends <strong id="runningModeText" class="text-slate-800">only running kilns</strong></span>
+        </div>
+      </div>
+
+      <!-- Entry Grid: Left = Form Cards | Right = Live WhatsApp Preview -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+        <!-- Left Column: Kiln Cards -->
+        <div class="lg:col-span-7 space-y-4">
+
+          <!-- Status Notice -->
+          <div id="dateStatusBanner" class="hidden rounded-xl px-4 py-2.5 text-xs font-medium flex items-center justify-between gap-2"></div>
+
+          <!-- Kiln Forms Container -->
+          <div id="kilnFormsContainer" class="space-y-4"></div>
+
+          <!-- Quick Add / Total Target Override Note -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Total Kiln Target Mode</h3>
+                <p class="text-xs text-slate-500">Auto-sums only the kilns toggled <span class="font-semibold text-slate-700">Count in Total</span> above, or enter a manual total.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                  <input id="manualTargetToggle" type="checkbox" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                  Manual Total
+                </label>
+                <input id="manualTargetInput" type="number" step="0.01" placeholder="e.g. 18000" disabled class="w-32 px-3 py-1.5 rounded-lg border border-slate-300 text-sm font-semibold disabled:bg-slate-100 disabled:text-slate-400" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Reason Suggestions -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-slate-700 uppercase tracking-wider">Quick Reason Tap-to-Insert</span>
+              <span class="text-[11px] text-slate-500">Adds to: <strong id="activeReasonKilnLabel" class="text-slate-800">Line Four</strong></span>
+            </div>
+            <div id="quickReasonChips" class="flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+
+        <!-- Right Column: Sticky WhatsApp Preview & Send Panel -->
+        <div class="lg:col-span-5 lg:sticky lg:top-20 space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="bg-[#075e54] text-white px-4 py-3 flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">
+                  <i data-lucide="message-circle" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <div class="text-sm font-bold leading-tight">MD Morning Message</div>
+                  <div class="text-[11px] text-emerald-100">Live WhatsApp preview</div>
+                </div>
+              </div>
+              <span id="previewDateBadge" class="text-[11px] bg-white/15 px-2 py-0.5 rounded-full font-semibold"></span>
+            </div>
+
+            <!-- Options bar -->
+            <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+              <label class="inline-flex items-center gap-1.5 text-slate-700 font-medium cursor-pointer">
+                <input id="optBold" type="checkbox" checked class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+                WhatsApp Bold (*)
+              </label>
+              <label class="inline-flex items-center gap-1.5 text-slate-700 font-medium cursor-pointer" title="Only include active/running kilns in the WhatsApp message">
+                <input id="optOnlyRunning" type="checkbox" checked class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+                Only Running Kilns
+              </label>
+              <label class="inline-flex items-center gap-1.5 text-slate-700 font-medium cursor-pointer">
+                <input id="optEmoji" type="checkbox" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+                Add Icons
+              </label>
+            </div>
+
+            <!-- WhatsApp Chat Preview -->
+            <div class="wa-bg p-4 max-h-[380px] overflow-y-auto">
+              <div class="wa-bubble p-3.5 text-[12.5px] leading-relaxed text-slate-900 whitespace-pre-wrap font-sans" id="waPreviewText"></div>
+              <div class="text-right mt-1.5 text-[10px] text-slate-500 font-medium" id="waTimestamp">09:00 AM ✓✓</div>
+            </div>
+
+            <!-- MD Phone Input & Action Buttons -->
+            <div class="p-4 space-y-3 bg-white border-t border-slate-200">
+              <div>
+                <label for="mdPhone" class="block text-[11px] font-semibold text-slate-500 mb-1">
+                  MD WhatsApp Number <span class="font-normal">(optional, saved on device — e.g. 94771234567)</span>
+                </label>
+                <div class="relative">
+                  <input id="mdPhone" type="tel" placeholder="9477XXXXXXX (leave blank to pick contact)" class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" />
+                  <i data-lucide="phone" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <button id="btnSaveReport" type="button" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold flex items-center justify-center gap-2 transition shadow-sm">
+                  <i data-lucide="save" class="w-4 h-4"></i>
+                  <span>Save Report</span>
+                </button>
+                <button id="btnCopyMsg" type="button" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold flex items-center justify-center gap-2 transition shadow-sm">
+                  <i data-lucide="copy" class="w-4 h-4"></i>
+                  <span>Copy Text</span>
+                </button>
+              </div>
+
+              <button id="btnSendWhatsApp" type="button" class="w-full px-4 py-3 rounded-xl bg-[#16a34a] hover:bg-[#15803d] text-white text-sm font-bold flex items-center justify-center gap-2 transition shadow-md">
+                <i data-lucide="send" class="w-4 h-4"></i>
+                <span>Send WhatsApp Message</span>
+              </button>
+              <p class="text-[11px] text-center text-slate-500">
+                Saves automatically when sending to WhatsApp.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: DASHBOARD ==================== -->
+    <section id="view-dashboard" class="hidden space-y-5">
+
+      <!-- Range Filter Bar -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Production &amp; Downtime Dashboard</h2>
+          <p id="dashSubtitle" class="text-xs text-slate-500">Showing latest data</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button data-range="7" class="range-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50 transition">7 Days</button>
+          <button data-range="14" class="range-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50 transition">14 Days</button>
+          <button data-range="30" class="range-btn active px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 transition">30 Days</button>
+          <button data-range="month" id="btnDashCurrentMonth" class="range-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50 transition">Current Month</button>
+          <select id="dashMonthSelect" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500" title="Filter Dashboard by specific month">
+            <option value="">Select Month...</option>
+          </select>
+          <button data-range="all" class="range-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50 transition">All Days</button>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-500 mb-2">
+            <span>Total Achieved</span>
+            <span class="p-1.5 rounded-lg bg-blue-50 text-blue-600"><i data-lucide="layers" class="w-4 h-4"></i></span>
+          </div>
+          <div id="kpiTotalAchieved" class="text-2xl font-extrabold text-slate-900">0</div>
+          <div id="kpiTotalTargetSub" class="text-xs text-slate-500 mt-1">of 0 Sqm target</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-500 mb-2">
+            <span>Overall Efficiency</span>
+            <span class="p-1.5 rounded-lg bg-emerald-50 text-emerald-600"><i data-lucide="gauge" class="w-4 h-4"></i></span>
+          </div>
+          <div id="kpiAvgPct" class="text-2xl font-extrabold text-emerald-600">0%</div>
+          <div id="kpiHitDaysSub" class="text-xs text-slate-500 mt-1">0 / 0 days hit ≥ 100%</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-500 mb-2">
+            <span>Total Variance</span>
+            <span class="p-1.5 rounded-lg bg-amber-50 text-amber-600"><i data-lucide="trending-down" class="w-4 h-4"></i></span>
+          </div>
+          <div id="kpiTotalVar" class="text-2xl font-extrabold text-slate-900">0</div>
+          <div id="kpiAvgDailySub" class="text-xs text-slate-500 mt-1">Avg daily output: 0 Sqm</div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-500 mb-2">
+            <span>Latest Report</span>
+            <span class="p-1.5 rounded-lg bg-orange-50 text-orange-600"><i data-lucide="flame" class="w-4 h-4"></i></span>
+          </div>
+          <div id="kpiLatestVal" class="text-2xl font-extrabold text-slate-900">0</div>
+          <div id="kpiLatestSub" class="text-xs text-slate-500 mt-1">—</div>
+        </div>
+      </div>
+
+      <!-- Charts Row 1 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Daily Target vs Achieved (Sqm)</h3>
+              <p class="text-xs text-slate-500">Bars show total output achieved; line shows daily target</p>
+            </div>
+          </div>
+          <div class="relative h-72">
+            <canvas id="chartTargetVsAchieved"></canvas>
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <div class="mb-3">
+            <h3 class="text-sm font-bold text-slate-900">Output Share by Kiln</h3>
+            <p class="text-xs text-slate-500">Total Sqm produced per line in period</p>
+          </div>
+          <div class="relative h-72">
+            <canvas id="chartKilnShare"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts Row 2: Downtime Reasons + Recent Performance Table -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <div class="mb-3">
+            <h3 class="text-sm font-bold text-slate-900">Top Downtime &amp; Gap Reasons</h3>
+            <p class="text-xs text-slate-500">Mention count across Line 03, Line 04 &amp; Kiln 01 notes</p>
+          </div>
+          <div class="relative h-72">
+            <canvas id="chartReasons"></canvas>
+          </div>
+        </div>
+
+        <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Recent Daily Snapshot</h3>
+              <p class="text-xs text-slate-500">Tap any row to open in Daily Entry</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto flex-1">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500 uppercase tracking-wider">
+                  <th class="py-2 pr-2 font-semibold">Date</th>
+                  <th class="py-2 px-2 font-semibold text-right">Target</th>
+                  <th class="py-2 px-2 font-semibold text-right">Achieved</th>
+                  <th class="py-2 px-2 font-semibold text-right">Var.</th>
+                  <th class="py-2 pl-2 font-semibold text-right">%</th>
+                </tr>
+              </thead>
+              <tbody id="recentDashTable" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: HISTORY & BACKUP ==================== -->
+    <section id="view-history" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 flex-1">
+          <div class="flex-1 min-w-[200px] max-w-sm relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+            <input id="historySearch" type="text" placeholder="Search date, product, or reason..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <button id="btnHistoryCurrentMonth" type="button" class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="calendar" class="w-3.5 h-3.5 text-blue-600"></i>
+            <span>Current Month</span>
+          </button>
+          <select id="historyMonthSelect" class="px-2.5 py-2 rounded-xl text-xs font-semibold border border-slate-300 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="all">All Months</option>
+          </select>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnExportMonthCsv" type="button" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i>
+            <span id="btnExportMonthLabel">Current Month CSV</span>
+          </button>
+          <button id="btnExportCsv" type="button" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="download" class="w-4 h-4 text-slate-600"></i>
+            <span>All CSV</span>
+          </button>
+          <button id="btnExportJson" type="button" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="download" class="w-4 h-4 text-blue-600"></i>
+            <span>Backup JSON</span>
+          </button>
+          <label class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+            <i data-lucide="upload" class="w-4 h-4 text-indigo-600"></i>
+            <span>Restore JSON</span>
+            <input id="inputImportJson" type="file" accept=".json" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 text-[11px] uppercase tracking-wider">
+              <tr>
+                <th class="px-4 py-3 font-semibold">Date</th>
+                <th class="px-4 py-3 font-semibold text-right">Target (Sqm)</th>
+                <th class="px-4 py-3 font-semibold text-right">Achieved (Sqm)</th>
+                <th class="px-4 py-3 font-semibold text-right">%</th>
+                <th class="px-4 py-3 font-semibold">Line 03 / Line 04 Summary</th>
+                <th class="px-4 py-3 font-semibold text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+        <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
+          <span id="historyFooterInfo">Showing 0 records</span>
+          <span>Data saved locally in your browser + preloaded from Excel</span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Delete Confirmation Modal -->
+  <div id="deleteModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+          <i data-lucide="trash-2" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Delete report?</h3>
+          <p class="text-xs text-slate-500">Remove the report for <strong id="deleteModalDate"></strong> from history.</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="btnCancelDelete" type="button" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">Cancel</button>
+        <button id="btnConfirmDelete" type="button" class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-xs font-semibold text-white">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <script>
+    // Preloaded historical reports extracted from MD's Morning msg.xlsx (21 Jul 2026 - 21 Dec 2026)
+    const INITIAL_HISTORY = [{"date":"2026-07-21","totalTarget":37000.0,"totalAchieved":32773.68,"k1":{"size":"600x600","target":5000.0,"achieved":1515.6,"product":"","reason":"No empty panagons, entry converyor motor issue & car loading /unloading problem.","cycle":"70"},"k3":{"size":"600x600","target":19000.0,"achieved":18542.88,"product":"For Vivid Hard Matt","reason":"Powder feeding line M11 Conveyor chain issue","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":12715.2,"product":"For Macktile Nano polish","reason":"Powder feeding line M11 Conveyor chain issue & glaze line engobe changed.","cycle":"50"}},{"date":"2026-07-22","totalTarget":37000.0,"totalAchieved":35828.28,"k1":{"size":"600x600","target":5000.0,"achieved":3423.96,"product":"","reason":"CPR alignment & Production changed to Macktile Black to Full body.","cycle":"70"},"k3":{"size":"600x600","target":19000.0,"achieved":19019.52,"product":"For Vivid Hard Matt","reason":"No major breakdown .","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":13384.8,"product":"For Macktile Nano polish","reason":"No major breakdown .","cycle":"50"}},{"date":"2026-07-23","totalTarget":37000.0,"totalAchieved":31729.68,"k1":{"size":"600x600","target":5000.0,"achieved":1923.84,"product":"","reason":"No empty panagon, car loading issue & broken tile jamming.","cycle":"70"},"k3":{"size":"600x600","target":19000.0,"achieved":18797.76,"product":"For Vivid Hard Matt","reason":"Kiln entry table jam.","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":11008.08,"product":"For Macktile Nano polish","reason":"Digital printing machine issue, color body sample taken & backwash belt changed.","cycle":"50"}},{"date":"2026-07-24","totalTarget":32000.0,"totalAchieved":30787.2,"k1":{"size":"600x600","target":0,"achieved":0.0,"product":"","reason":"","cycle":"70"},"k3":{"size":"600x600","target":19000.0,"achieved":18807.84,"product":"For Vivid Hard Matt","reason":"Broken tile jamming.","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":11979.36,"product":"For Macktile Nano polish","reason":"Kiln entry tabel belt damage & digital printing machine issue .","cycle":"50"}},{"date":"2026-07-27","totalTarget":32000.0,"totalAchieved":30760.92,"k1":{"size":"600x600","target":0,"achieved":0.0,"product":"","reason":"","cycle":"70"},"k3":{"size":"600x600","target":19000.0,"achieved":18018.72,"product":"For Vivid Hard Matt","reason":"Powder feeding line chain issue.& kiln oscillation.","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":12742.2,"product":"For Macktile Nano polish","reason":"Powder feeding line chain issue & Production changed Nano polish to Macktile Black.","cycle":"50"}},{"date":"2026-07-28","totalTarget":32000.0,"totalAchieved":32276.16,"k1":{"size":"600x600","target":0,"achieved":0.0,"product":"","reason":"","cycle":"70"},"k3":{"size":"600x600","target":19000.0,"achieved":18963.36,"product":"For Vivid Hard Matt","reason":"Powder feeding line chain issue .","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":13312.8,"product":"For Macktile Nano polish","reason":"No major breakdown .","cycle":"50"}},{"date":"2026-07-29","totalTarget":32500.0,"totalAchieved":29051.64,"k1":{"size":"600x600","target":0,"achieved":0.0,"product":"","reason":"","cycle":"70"},"k3":{"size":"600x600","target":18000.0,"achieved":15541.92,"product":"For Vivid Gloss","reason":"Kiln exit oscillation & glaze line belt issues.","cycle":"35"},"k4":{"size":"600x600","target":13500.0,"achieved":13509.72,"product":"For Macktile Black Gloss","reason":"No major breakdown .","cycle":"49"}},{"date":"2026-07-30","totalTarget":32500.0,"totalAchieved":32370.84,"k1":{"size":"600x600","target":0,"achieved":0.0,"product":"","reason":"","cycle":"70"},"k3":{"size":"600x600","target":18000.0,"achieved":19038.24,"product":"For Vivid Gloss","reason":"No major breakdown .","cycle":"35"},"k4":{"size":"600x600","target":13500.0,"achieved":13332.6,"product":"For Macktile Black Gloss","reason":"Production change to Macktile Black to Nano polish.","cycle":"49"}},{"date":"2026-07-31","totalTarget":32000.0,"totalAchieved":32392.44,"k1":{"size":"600x600","target":0,"achieved":0.0,"product":"","reason":"","cycle":"70"},"k3":{"size":"600x600","target":18000.0,"achieved":19095.84,"product":"For Vivid Gloss","reason":"No major breakdown .","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":13296.6,"product":"For Nano polish","reason":"No major breakdown .","cycle":"50"}},{"date":"2026-08-01","totalTarget":32000.0,"totalAchieved":31086.72,"k1":{"size":"600x600","target":0,"achieved":0.0,"product":"","reason":"","cycle":"70"},"k3":{"size":"600x600","target":19000.0,"achieved":18237.6,"product":"For Vivid Semi Gloss","reason":"Powder feeding vibration sieve motor damage.","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":12849.12,"product":"For Nano polish","reason":"Powder feeding vibration sieve motor damage.","cycle":"50"}},{"date":"2026-08-02","totalTarget":32000.0,"totalAchieved":32056.92,"k1":{"size":"600x600","target":0,"achieved":0.0,"product":"","reason":"","cycle":"70"},"k3":{"size":"600x600","target":19000.0,"achieved":18912.96,"product":"For Vivid Semi Gloss","reason":"Press valve alarm.","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":13143.96,"product":"For Nano polish","reason":"No major breakdown .","cycle":"50"}},{"date":"2026-08-03","totalTarget":32000.0,"totalAchieved":31370.4,"k1":{"size":"600x600","target":0,"achieved":0.0,"product":"","reason":"","cycle":"70"},"k3":{"size":"600x600","target":19000.0,"achieved":18578.88,"product":"For Vivid Semi Gloss","reason":"Kiln entry tile jamming, kiln exit oscillation & glaze sample remove.","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":12791.52,"product":"For Nano polish","reason":"CPR unloading time broken tile jamming.","cycle":"52"}},{"date":"2026-08-04","totalTarget":32000.0,"totalAchieved":32244.12,"k1":{"size":"600x600","target":0,"achieved":0.0,"product":"","reason":"","cycle":"70"},"k3":{"size":"600x600","target":19000.0,"achieved":19337.76,"product":"For Vivid Semi Gloss","reason":"No major breakdown .","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":12906.36,"product":"For Nano polish","reason":"Due to Cycle time 51 minutes.","cycle":"52"}},{"date":"2026-08-05","totalTarget":32000.0,"totalAchieved":31232.16,"k1":null,"k3":{"size":"600x600","target":19000.0,"achieved":18457.92,"product":"For Vivid Semi Gloss","reason":"Lack of powder & Kiln entry table belt issue.","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":12774.24,"product":"For Nano polish","reason":"Kiln cycle time reduced 51 to 52 minutes & design change.","cycle":"52"}},{"date":"2026-08-06","totalTarget":31000.0,"totalAchieved":29119.68,"k1":null,"k3":{"size":"600x600","target":18000.0,"achieved":17104.32,"product":"For Vivid Gloss","reason":"Due to scheduled kiln maintenance work.","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":12015.36,"product":"For Nano polish","reason":"Due to scheduled kiln maintenance work.","cycle":"51"}},{"date":"2026-08-07","totalTarget":31000.0,"totalAchieved":31601.88,"k1":null,"k3":{"size":"600x600","target":18000.0,"achieved":18753.12,"product":"For Vivid Gloss","reason":"No major breakdown .","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":12848.76,"product":"For Nano polish","reason":"Kiln cycle time reduced 51 to 52 minutes .","cycle":"52"}},{"date":"2026-08-08","totalTarget":31000.0,"totalAchieved":31090.32,"k1":null,"k3":{"size":"600x600","target":18000.0,"achieved":18872.64,"product":"For Vivid Gloss","reason":"No major breakdown .","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":12217.68,"product":"For Nano polish","reason":"Glaze line  tile turner belt damage & tile breakage.","cycle":"52"}},{"date":"2026-08-09","totalTarget":31000.0,"totalAchieved":30050.44,"k1":null,"k3":{"size":"600x600","target":18000.0,"achieved":18654.64,"product":"For Vivid Gloss","reason":"No major breakdown .","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":11395.8,"product":"For Nano polish","reason":"Glaze line  tile breakage due to MOR issue.","cycle":"53"}},{"date":"2026-08-10","totalTarget":31000.0,"totalAchieved":31071.24,"k1":null,"k3":{"size":"600x600","target":18000.0,"achieved":18930.24,"product":"For Vivid Gloss","reason":"No major breakdown .","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":12141.0,"product":"For Nano polish","reason":"Dryer exit tooth belt damage.","cycle":"52"}},{"date":"2026-08-11","totalTarget":31000.0,"totalAchieved":29746.44,"k1":null,"k3":{"size":"600x600","target":18000.0,"achieved":16719.84,"product":"For Vivid Gloss","reason":"Digital printing machine problem.","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":13026.6,"product":"For Nano polish","reason":"No major breakdown .","cycle":"49"}},{"date":"2026-08-12","totalTarget":32000.0,"totalAchieved":32157.72,"k1":null,"k3":{"size":"600x600","target":19000.0,"achieved":18695.52,"product":"Macktile Matt","reason":"Desingn change from Vivid Gloss to Macktile matt .","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":13462.2,"product":"For Nano polish","reason":"No major breakdown .","cycle":"48"}},{"date":"2026-08-13","totalTarget":32000.0,"totalAchieved":30697.56,"k1":null,"k3":{"size":"600x600","target":19000.0,"achieved":18901.44,"product":"Macktile Matt","reason":"Power failuer.","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":11796.12,"product":"For Nano polish","reason":"R&D sample and design change to nano polish white, Kiln cycle time reduced 48 to 52 minutes .","cycle":"52"}},{"date":"2026-08-14","totalTarget":32000.0,"totalAchieved":31974.12,"k1":null,"k3":{"size":"600x600","target":19000.0,"achieved":19257.12,"product":"Macktile Matt","reason":"No major breakdown .","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":12717.0,"product":"For Nano polish","reason":"R&D sample and kiln entry table belt issue.","cycle":"52"}},{"date":"2026-08-15","totalTarget":32000.0,"totalAchieved":31982.4,"k1":null,"k3":{"size":"600x600","target":19000.0,"achieved":19231.2,"product":"Macktile Matt","reason":"No major breakdown .","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":12751.2,"product":"For Nano polish","reason":"Glaze line sample taken.","cycle":"52"}},{"date":"2026-08-16","totalTarget":32000.0,"totalAchieved":32384.88,"k1":null,"k3":{"size":"600x600","target":19000.0,"achieved":19500.48,"product":"Macktile Matt","reason":"No major breakdown .","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":12884.4,"product":"For Nano polish","reason":"CPR unloading time tile jaming.","cycle":"52"}},{"date":"2026-08-17","totalTarget":32000.0,"totalAchieved":30898.8,"k1":null,"k3":{"size":"600x600","target":19000.0,"achieved":18591.84,"product":"Macktile Matt","reason":"Kiln cycle time reduced 35 to 37 minutes .","cycle":"37"},"k4":{"size":"600x600","target":13000.0,"achieved":12306.96,"product":"For Nano polish","reason":"Production changed to Nano polish to Matt polish.","cycle":"52"}},{"date":"2026-08-18","totalTarget":32000.0,"totalAchieved":29856.24,"k1":null,"k3":{"size":"600x600","target":19000.0,"achieved":17062.56,"product":"Macktile Matt","reason":"L/B line powder feeding issue.","cycle":"37"},"k4":{"size":"600x600","target":13000.0,"achieved":12793.68,"product":"For Nano polish","reason":"L/B line powder feeding issue.","cycle":"51"}},{"date":"2026-08-19","totalTarget":32000.0,"totalAchieved":30687.84,"k1":null,"k3":{"size":"600x600","target":19000.0,"achieved":17303.04,"product":"Macktile Matt","reason":"Kiln combustion air overpressure.(Gas cut off)","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":13384.8,"product":"For Nano polish","reason":"No major breakdown .","cycle":"48"}},{"date":"2026-08-20","totalTarget":32000.0,"totalAchieved":32196.96,"k1":null,"k3":{"size":"600x600","target":19000.0,"achieved":18986.4,"product":"Macktile Matt","reason":"Single press running. (Lack of powder due to powder high moisture and powder particle issue.)","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":13210.56,"product":"For Nano polish","reason":"No major breakdown .","cycle":"48"}},{"date":"2026-08-21","totalTarget":32000.0,"totalAchieved":30902.4,"k1":null,"k3":{"size":"600x600","target":19000.0,"achieved":17421.12,"product":"Macktile Matt","reason":"Press number 4 maintenance. (Oil leakage)","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":13481.28,"product":"For Nano polish","reason":"No major breakdown .","cycle":"48"}},{"date":"2026-08-22","totalTarget":32000.0,"totalAchieved":32194.8,"k1":null,"k3":{"size":"600x600","target":19000.0,"achieved":18712.8,"product":"Macktile Matt","reason":"Singlel press running due to SPE encoder issue.","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":13482.0,"product":"For Nano polish","reason":"No major breakdown .","cycle":"48"}},{"date":"2026-08-23","totalTarget":32000.0,"totalAchieved":32153.4,"k1":null,"k3":{"size":"600x600","target":19000.0,"achieved":18288.0,"product":"Macktile Matt","reason":"Singlel press running due to SPE encoder issue.","cycle":"35"},"k4":{"size":"600x600","target":13000.0,"achieved":13865.4,"product":"For Nano polish","reason":"No major breakdown .","cycle":"48"}},{"date":"2026-08-24","totalTarget":35000.0,"totalAchieved":30889.08,"k1":null,"k3":{"size":"600x600","target":16000.0,"achieved":16044.48,"product":"Macktile Gloss","reason":"No major breakdown .","cycle":"39"},"k4":{"size":"600x600","target":19000.0,"achieved":14844.6,"product":"For Macktile Matt","reason":"Production changed to Nano polishe to Macktile matt.","cycle":"35"}},{"date":"2026-08-25","totalTarget":35000.0,"totalAchieved":33094.8,"k1":null,"k3":{"size":"600x600","target":16000.0,"achieved":16313.76,"product":"Macktile Gloss","reason":"Single runing due to press powder feeding line issue.","cycle":"37"},"k4":{"size":"600x600","target":19000.0,"achieved":16781.04,"product":"For Macktile Matt","reason":"Single runing due to press powder feeding line issue.","cycle":"37"}},{"date":"2026-08-26","totalTarget":35000.0,"totalAchieved":32740.2,"k1":null,"k3":{"size":"600x600","target":16000.0,"achieved":16284.96,"product":"Macktile Gloss","reason":"Single runing due to press powder feeding line issue.","cycle":"38"},"k4":{"size":"600x600","target":19000.0,"achieved":16455.24,"product":"For Macktile Matt","reason":"Single press runing due to press charger gearbox issue.","cycle":"37"}},{"date":"2026-08-27","totalTarget":35000.0,"totalAchieved":33214.32,"k1":null,"k3":{"size":"600x600","target":16000.0,"achieved":16616.16,"product":"Macktile Gloss","reason":"Production changed to Macktile gloss to Macktile hard matt","cycle":"38"},"k4":{"size":"600x600","target":19000.0,"achieved":16598.16,"product":"For Macktile Matt","reason":"Press YB32 valve issue.","cycle":"37"}},{"date":"2026-08-28","totalTarget":38000.0,"totalAchieved":32868.72,"k1":null,"k3":{"size":"600x600","target":19000.0,"achieved":16721.28,"product":"Macktile Matt","reason":"Single press running  due to KEDA press charger gearbox issue.","cycle":"36"},"k4":{"size":"600x600","target":19000.0,"achieved":16147.44,"product":"For Macktile Matt","reason":"Single press running  due to KEDA press charger gearbox issue.","cycle":"37"}},{"date":"2026-08-29","totalTarget":38000.0,"totalAchieved":36092.16,"k1":null,"k3":{"size":"600x600","target":19000.0,"achieved":18308.16,"product":"Macktile Matt","reason":"Single press running  due to KEDA press charger gearbox maintenance","cycle":"36"},"k4":{"size":"600x600","target":19000.0,"achieved":17784.0,"product":"For Macktile Matt","reason":"Single press running  due to KEDA press charger gearbox maintenance.","cycle":"36"}},{"date":"2026-08-30","totalTarget":38000.0,"totalAchieved":34567.2,"k1":null,"k3":{"size":"600x600","target":19000.0,"achieved":17123.04,"product":"Macktile Matt","reason":"Single press running  due to dryer 2 exit belt damage .","cycle":"36"},"k4":{"size":"600x600","target":19000.0,"achieved":17444.16,"product":"For Macktile Matt","reason":"Single press running  due to dryer 2 exit belt damage .","cycle":"36"}},{"date":"2026-08-31","totalTarget":38000.0,"totalAchieved":34537.68,"k1":null,"k3":{"size":"600x600","target":19000.0,"achieved":17634.24,"product":"Macktile Matt","reason":"Single press running  due to KEDA press charger gearbox issue.","cycle":"36"},"k4":{"size":"600x600","target":19000.0,"achieved":16903.44,"product":"For Macktile Matt","reason":"Single press running  due to KEDA press charger gearbox issue & back wash motor issue.","cycle":"35"}},{"date":"2026-09-01","totalTarget":38000.0,"totalAchieved":30149.28,"k1":null,"k3":{"size":"600x600","target":19000.0,"achieved":15217.92,"product":"Macktile Matt","reason":"Single press running  due to KEDA press mould change .","cycle":"44"},"k4":{"size":"600x600","target":19000.0,"achieved":14931.36,"product":"For Macktile Matt","reason":"Single press running  due to KEDA press mould change .","cycle":"44"}},{"date":"2026-09-02","totalTarget":38000.0,"totalAchieved":32031.36,"k1":null,"k3":{"size":"600x600","target":19000.0,"achieved":15901.92,"product":"Macktile Matt","reason":"Single press running  due to KEDA press mould change .","cycle":"40"},"k4":{"size":"600x600","target":19000.0,"achieved":16129.44,"product":"For Macktile Matt","reason":"Single press running  due to KEDA press mould change & production change Macktile matt to Macktile gloss & kiln entry table belt damage.","cycle":"36"}},{"date":"2026-09-03","totalTarget":32000.0,"totalAchieved":32415.12,"k1":null,"k3":{"size":"600x600","target":16000.0,"achieved":15952.32,"product":"Macktile Gloss","reason":"Single press running  due to  press Puncher change .","cycle":"40"},"k4":{"size":"600x600","target":16000.0,"achieved":16462.8,"product":"For Macktile Gloss","reason":"No major breakdown .","cycle":"40"}},{"date":"2026-09-04","totalTarget":32000.0,"totalAchieved":33811.2,"k1":null,"k3":{"size":"600x600","target":16000.0,"achieved":17160.48,"product":"Macktile Gloss","reason":"Lack of powder and single press running due to vibration sieve change and new powder testing.","cycle":"38"},"k4":{"size":"600x600","target":16000.0,"achieved":16650.72,"product":"For Macktile Gloss","reason":"No major breakdown .","cycle":"39"}},{"date":"2026-09-05","totalTarget":30000.0,"totalAchieved":30931.2,"k1":null,"k3":{"size":"600x600","target":14000.0,"achieved":15432.48,"product":"Macktile Black Gloss","reason":"Press number 2 mould frame height adjestment.","cycle":"42"},"k4":{"size":"600x600","target":16000.0,"achieved":15498.72,"product":"For Macktile Gloss","reason":"Press number 2 mould frame height adjestment.","cycle":"39"}},{"date":"2026-09-06","totalTarget":30000.0,"totalAchieved":33796.08,"k1":null,"k3":{"size":"600x600","target":14000.0,"achieved":16384.32,"product":"Macktile Black Gloss","reason":"Press number 2 puncher changed & dryer exit broken tile jamming.","cycle":"38"},"k4":{"size":"600x600","target":16000.0,"achieved":17411.76,"product":"For Macktile Gloss","reason":"Press number 2 puncher changed & dryer exit broken tile jamming.","cycle":"37"}},{"date":"2026-09-07","totalTarget":30000.0,"totalAchieved":35224.56,"k1":null,"k3":{"size":"600x600","target":14000.0,"achieved":17775.36,"product":"Macktile Black & Macktile Gloss","reason":"Press number 2 puncher changed &  Production changed Macktile black to Macktile gloss.","cycle":"37"},"k4":{"size":"600x600","target":16000.0,"achieved":17449.2,"product":"For Macktile Gloss","reason":"Press number 2 puncher changed & dryer no.4 exit belt damage.","cycle":"37"}},{"date":"2026-09-08","totalTarget":30000.0,"totalAchieved":34413.84,"k1":null,"k3":{"size":"600x600","target":14000.0,"achieved":17026.56,"product":"Macktile Black & Macktile Gloss","reason":"Press number 2 charger bearing damage & glazing line glaze change.","cycle":"40"},"k4":{"size":"600x600","target":16000.0,"achieved":17387.28,"product":"For Macktile Gloss","reason":"","cycle":"37"}},{"date":"2026-09-09","totalTarget":28000.0,"totalAchieved":16362.72,"k1":null,"k3":{"size":"300x600","target":9000.0,"achieved":7171.2,"product":"Macktile Black & Macktile Gloss","reason":"Production size change 60X60 Macktile to 30X60 Macktile & Planned maintenance of the spray dryer.","cycle":"50"},"k4":{"size":"600x600","target":19000.0,"achieved":9191.52,"product":"For VIVID Waste","reason":"Planned maintenance in spray dryers, glaze line and kiln","cycle":"35"}},{"date":"2026-09-10","totalTarget":32500.0,"totalAchieved":28047.6,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":13013.28,"product":"Macktile Gloss","reason":"Glaze line tile breakage and glaze line tile turner adjustment.","cycle":"50"},"k4":{"size":"600x600","target":19000.0,"achieved":15034.32,"product":"For VIVID Waste","reason":"Production dropped  due to issue in Engobe tank  and issue in Kiln entrance gear box.","cycle":"35"}},{"date":"2026-09-11","totalTarget":32500.0,"totalAchieved":30300.48,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":12710.88,"product":"Macktile Gloss","reason":"Kiln exit final cooling blower breaker and cable melt and replaced new one.","cycle":"49"},"k4":{"size":"600x600","target":19000.0,"achieved":17589.6,"product":"For VIVID Waste","reason":"Kiln entrance gear box issue","cycle":"34"}},{"date":"2026-09-12","totalTarget":32500.0,"totalAchieved":32663.52,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":13721.76,"product":"Macktile Gloss","reason":"No major breakdown .","cycle":"49"},"k4":{"size":"600x600","target":19000.0,"achieved":18941.76,"product":"For VIVID Waste","reason":"Dryer exit table sensor  problem.","cycle":"34"}},{"date":"2026-09-13","totalTarget":32500.0,"totalAchieved":33599.52,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":14374.08,"product":"Macktile Gloss","reason":"No major breakdown .","cycle":"49"},"k4":{"size":"600x600","target":19000.0,"achieved":19225.44,"product":"For VIVID Waste","reason":"No major breakdown .","cycle":"34"}},{"date":"2026-09-14","totalTarget":32500.0,"totalAchieved":32779.44,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":14338.08,"product":"Macktile Gloss","reason":"No major breakdown .","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":18441.36,"product":"For VIVID Waste","reason":"KEDA Press charger misalignment & upper magnet plate cable damage.","cycle":"34"}},{"date":"2026-09-15","totalTarget":32500.0,"totalAchieved":33860.16,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":13831.2,"product":"Macktile Gloss","reason":"Press No.4 puncher change.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":20028.96,"product":"For VIVID Waste","reason":"No major breakdown .","cycle":"33.5"}},{"date":"2026-09-16","totalTarget":31500.0,"totalAchieved":33694.56,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":14457.6,"product":"Macktile Gloss","reason":"No major breakdown .","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":19236.96,"product":"For VIVID Gloss","reason":"Glazing line belt damage & production change to vivid gloss","cycle":"33.5"}},{"date":"2026-09-17","totalTarget":31500.0,"totalAchieved":32322.24,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":14107.68,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":18214.56,"product":"For VIVID Gloss","reason":"Glazing line belt damage & KEDA Press upper magnet plate cable damage.","cycle":"33.5"}},{"date":"2026-09-18","totalTarget":18000.0,"totalAchieved":19614.24,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":19614.24,"product":"For VIVID Gloss","reason":"Dryer exit electricel problem.","cycle":"33"}},{"date":"2026-09-19","totalTarget":18000.0,"totalAchieved":19499.04,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":19499.04,"product":"For VIVID Gloss","reason":"Glaze line drive motor issue.","cycle":"33"}},{"date":"2026-09-20","totalTarget":18000.0,"totalAchieved":20252.16,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":20252.16,"product":"For VIVID Gloss","reason":"No major breakdown .","cycle":"33"}},{"date":"2026-09-21","totalTarget":18000.0,"totalAchieved":20249.28,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":20249.28,"product":"For VIVID Gloss","reason":"No major breakdown .","cycle":"33"}},{"date":"2026-09-22","totalTarget":18000.0,"totalAchieved":19228.32,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":19228.32,"product":"For VIVID Gloss","reason":"Kiln drive no 10 & 11 motor change.","cycle":"33.5"}},{"date":"2026-09-23","totalTarget":19000.0,"totalAchieved":20023.2,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":20023.2,"product":"For VIVID Matt","reason":"No major breakdown .","cycle":"33.5"}},{"date":"2026-09-24","totalTarget":19000.0,"totalAchieved":19717.92,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":19717.92,"product":"For VIVID Matt","reason":"Horizontal dryer 3: Up-and-down gearbox bolt issue & Production change to VIVID MATT to VIVID GLOSS","cycle":"33.5"}},{"date":"2026-09-25","totalTarget":18000.0,"totalAchieved":20136.96,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":20136.96,"product":"For VIVID Gloss","reason":"No major breakdown .","cycle":"33.5"}},{"date":"2026-09-26","totalTarget":18000.0,"totalAchieved":20098.08,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":20098.08,"product":"For VIVID Gloss","reason":"No major breakdown .","cycle":"33.5"}},{"date":"2026-09-27","totalTarget":18000.0,"totalAchieved":19674.72,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":19674.72,"product":"For VIVID Gloss","reason":"Kiln exit pully change & dryer roller issue.","cycle":"33.5"}},{"date":"2026-09-28","totalTarget":18000.0,"totalAchieved":20066.4,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":20066.4,"product":"For VIVID Gloss","reason":"No major breakdown .","cycle":"33.5"}},{"date":"2026-09-29","totalTarget":18000.0,"totalAchieved":19641.6,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":19641.6,"product":"For VIVID Gloss","reason":"Digital printing machine alarm.","cycle":"33.5"}},{"date":"2026-09-30","totalTarget":18000.0,"totalAchieved":20193.12,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":20193.12,"product":"For VIVID Gloss","reason":"No major breakdown .","cycle":"33.5"}},{"date":"2026-10-01","totalTarget":18000.0,"totalAchieved":20086.56,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":20086.56,"product":"For VIVID Gloss","reason":"No major breakdown .","cycle":"33.5"}},{"date":"2026-10-02","totalTarget":19000.0,"totalAchieved":19488.96,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":19488.96,"product":"For VIVID Hard Matt","reason":"Powder change and powder line conveyor issue & Production change to VIVID GLOSS to VIVID Hard Matt.","cycle":"33.5"}},{"date":"2026-10-03","totalTarget":19000.0,"totalAchieved":19955.52,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":19955.52,"product":"For VIVID Hard Matt","reason":"R&D Sample taken.","cycle":"33.5"}},{"date":"2026-10-04","totalTarget":19000.0,"totalAchieved":20213.28,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":20213.28,"product":"For VIVID Hard Matt","reason":"No major breakdown .","cycle":"33.5"}},{"date":"2026-10-05","totalTarget":19000.0,"totalAchieved":20175.84,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":20175.84,"product":"For Macktile Hard Matt","reason":"No major breakdown .","cycle":"33.5"}},{"date":"2026-10-06","totalTarget":19000.0,"totalAchieved":19488.96,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":19488.96,"product":"For VIVID Matt","reason":"Kiln entry compensator belt damage & kiln entry table  barrier issues.","cycle":"33.5"}},{"date":"2026-10-07","totalTarget":19000.0,"totalAchieved":19429.92,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":19429.92,"product":"For VIVID Matt","reason":"Kiln feeding up & down cylinder issue.","cycle":"33.5"}},{"date":"2026-10-08","totalTarget":19000.0,"totalAchieved":20064.96,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":20064.96,"product":"For Macktile Matt","reason":"No major breakdown .","cycle":"33.5"}},{"date":"2026-10-09","totalTarget":19000.0,"totalAchieved":19948.32,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":19948.32,"product":"For Macktile Matt","reason":"Kiln entrance cylinder change.","cycle":"33.5"}},{"date":"2026-10-10","totalTarget":19000.0,"totalAchieved":20170.08,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":20170.08,"product":"For Macktile Matt","reason":"No major breakdown .","cycle":"33.5"}},{"date":"2026-10-11","totalTarget":19000.0,"totalAchieved":20386.08,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":20386.08,"product":"For Macktile Matt","reason":"No major breakdown .","cycle":"33.5"}},{"date":"2026-10-12","totalTarget":19000.0,"totalAchieved":20030.4,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":20030.4,"product":"For Macktile Matt","reason":"No major breakdown .","cycle":"33.5"}},{"date":"2026-10-13","totalTarget":19000.0,"totalAchieved":19745.28,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":19745.28,"product":"For Macktile Matt","reason":"Glazing line application cleaning process and ETP glaze samples removed.","cycle":"33.5"}},{"date":"2026-10-14","totalTarget":19000.0,"totalAchieved":20224.8,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":20224.8,"product":"For Macktile Hard Matt","reason":"No major breakdown .","cycle":"33.5"}},{"date":"2026-10-15","totalTarget":19000.0,"totalAchieved":19965.6,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":19965.6,"product":"For Macktile Hard Matt","reason":"Dryer feeding timing belt issue.","cycle":"33.5"}},{"date":"2026-10-16","totalTarget":19000.0,"totalAchieved":19668.6,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":19668.6,"product":"For Macktile Hard Matt","reason":"Production change from 'Macktile Hard Matt' to 'VIVID Gloss' & cycle time reduced to 33.5to 35 minutes.","cycle":"33.5"}},{"date":"2026-10-17","totalTarget":19000.0,"totalAchieved":17265.6,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":17265.6,"product":"For VIVID Waste Glaze","reason":"Kiln enter table tiles broken and jamming, production change to VIVID GLOSS to VIVID Waste Glaze, glaze line shaft broken, CPR Broken tile jam due to dryer temperature low .","cycle":"33.5"}},{"date":"2026-10-18","totalTarget":19000.0,"totalAchieved":19833.12,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":19833.12,"product":"For VIVID Waste Glaze","reason":"Tile jamming & tile breakages.","cycle":"33.5"}},{"date":"2026-10-19","totalTarget":19000.0,"totalAchieved":19818.72,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":19818.72,"product":"For VIVID Waste Glaze","reason":"Powder feeding line conveyor break issue & feeding tile breakages.","cycle":"33.5"}},{"date":"2026-10-20","totalTarget":19000.0,"totalAchieved":18551.52,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":18551.52,"product":"For VIVID Waste Glaze","reason":"R&D sample, production changes VIVID Waste glaze to VIVID Gloss and Macktile Hard Matt & keda press startup.","cycle":"33.5"}},{"date":"2026-10-21","totalTarget":10000.0,"totalAchieved":7490.8,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x1200","target":10000.0,"achieved":7490.8,"product":"For 600X1200 Macktile Matt","reason":"Production change 600X600 to 600X1200 , Press SPE issue & powder line conveyor issue.","cycle":"63"}},{"date":"2026-10-22","totalTarget":10000.0,"totalAchieved":9969.0,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x1200","target":10000.0,"achieved":9969.0,"product":"For 600X1200 Macktile Matt","reason":"Press SPE issue & chiller voltage drop.","cycle":"63"}},{"date":"2026-10-23","totalTarget":10000.0,"totalAchieved":10530.72,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x1200","target":10000.0,"achieved":10530.72,"product":"For 600X1200 Macktile Matt","reason":"No major breakdown .","cycle":"63"}},{"date":"2026-10-24","totalTarget":10000.0,"totalAchieved":10833.12,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x1200","target":10000.0,"achieved":10833.12,"product":"For 600X1200 Macktile Matt","reason":"No major breakdown .","cycle":"63"}},{"date":"2026-10-25","totalTarget":10000.0,"totalAchieved":10735.2,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x1200","target":10000.0,"achieved":10735.2,"product":"For 600X1200 Macktile Matt","reason":"No major breakdown .","cycle":"63"}},{"date":"2026-10-26","totalTarget":10000.0,"totalAchieved":10483.2,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x1200","target":10000.0,"achieved":10483.2,"product":"For 600X1200 Macktile Matt","reason":"No major breakdown .","cycle":"63"}},{"date":"2026-10-27","totalTarget":10000.0,"totalAchieved":10725.12,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x1200","target":10000.0,"achieved":10725.12,"product":"For 600X1200 Macktile Matt","reason":"No major breakdown .","cycle":"63"}},{"date":"2026-10-28","totalTarget":13000.0,"totalAchieved":7829.28,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":13000.0,"achieved":7829.28,"product":"For 600X600 Nano Polish","reason":"600X1200 Macktile and 600X600 Nano Polish production changeover & kiln entrance belt and belt guide issue.","cycle":"44"}},{"date":"2026-10-29","totalTarget":13000.0,"totalAchieved":12473.28,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":13000.0,"achieved":12473.28,"product":"For 600X600 Nano Polish","reason":"Press powder feeding line M8 gearbox issue & tile breakage.","cycle":"46"}},{"date":"2026-10-30","totalTarget":13000.0,"totalAchieved":13384.8,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":13000.0,"achieved":13384.8,"product":"For 600X600 Nano Polish","reason":"Kiln entry table roller sleeve changed","cycle":"46"}},{"date":"2026-10-31","totalTarget":13000.0,"totalAchieved":13151.52,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":13000.0,"achieved":13151.52,"product":"For 600X600 Nano Polish","reason":"CPR unloading time tile breakage & cycle time reduced 46 to 48 minutes.","cycle":"48"}},{"date":"2026-11-01","totalTarget":13000.0,"totalAchieved":13586.4,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":13000.0,"achieved":13586.4,"product":"For 600X600 Nano Polish","reason":"No major breakdown .","cycle":"48"}},{"date":"2026-11-02","totalTarget":13000.0,"totalAchieved":13668.48,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":13000.0,"achieved":13668.48,"product":"For 600X600 Nano Polish","reason":"No major breakdown .","cycle":"48"}},{"date":"2026-11-03","totalTarget":13000.0,"totalAchieved":12483.36,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":13000.0,"achieved":12483.36,"product":"For 600X600 Nano Polish","reason":"Kiln entrance up & down belt sensor issue & production changed Nano polish to VIVID Matt.","cycle":"48"}},{"date":"2026-11-04","totalTarget":19000.0,"totalAchieved":20000.16,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":20000.16,"product":"For 600X600 VIVD MATT","reason":"No major breakdown .","cycle":"33.5"}},{"date":"2026-11-05","totalTarget":19000.0,"totalAchieved":20095.2,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":20095.2,"product":"For 600X600 VIVD MATT","reason":"No major breakdown .","cycle":"33.5"}},{"date":"2026-11-06","totalTarget":19000.0,"totalAchieved":19761.84,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":19761.84,"product":"For 600X600 VIVD MATT","reason":"Press No. 5 proportional valve failure.","cycle":"33.5"}},{"date":"2026-11-07","totalTarget":19000.0,"totalAchieved":19202.4,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":19000.0,"achieved":19202.4,"product":"For 600X600 VIVD MATT","reason":"CPR unloading time broken tile jamming  & cycle time reduced to 33.5to 35 minutes.","cycle":"33.5"}},{"date":"2026-11-08","totalTarget":18000.0,"totalAchieved":19039.68,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":19039.68,"product":"For 600X600 VIVD GLOSS","reason":"Kiln feeding tile brakeage.","cycle":"35"}},{"date":"2026-11-09","totalTarget":18000.0,"totalAchieved":18201.6,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":18201.6,"product":"For 600X600 VIVD GLOSS","reason":"Dryer exit inverter issue. CPR unloading time broken tile jamming  & cycle time reduced to 35 to 36 minutes.","cycle":"36"}},{"date":"2026-11-10","totalTarget":16000.0,"totalAchieved":12801.6,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":16000.0,"achieved":12801.6,"product":"For 600X600 VIVD Matt & Nano Polish","reason":"Dryer exit inverter issue. Press & glazing line power failure & production changed VIVID MATT to NANO POLISH.","cycle":"34"}},{"date":"2026-11-11","totalTarget":13000.0,"totalAchieved":13276.8,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":13000.0,"achieved":13276.8,"product":"For 600X600  Nano Polish","reason":"Press coating grip change & kiln temperature profile adjustment from MATT POLISH to GLOSS POLISH production.","cycle":"46"}},{"date":"2026-11-12","totalTarget":13000.0,"totalAchieved":13776.48,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":13000.0,"achieved":13776.48,"product":"For 600X600  Nano Polish","reason":"Press powde line motor issue.","cycle":"43"}},{"date":"2026-11-13","totalTarget":13000.0,"totalAchieved":15033.6,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":13000.0,"achieved":15033.6,"product":"For 600X600  Nano Polish","reason":"Digital printing machine reset due to electrical issue.","cycle":"43"}},{"date":"2026-11-14","totalTarget":13000.0,"totalAchieved":15403.65,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":13000.0,"achieved":15403.65,"product":"For 600X600  Nano Polish","reason":"No major breakdown .","cycle":"43"}},{"date":"2026-11-15","totalTarget":13000.0,"totalAchieved":15211.44,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":13000.0,"achieved":15211.44,"product":"For 600X600  Nano Polish","reason":"No major breakdown .","cycle":"43"}},{"date":"2026-11-16","totalTarget":13000.0,"totalAchieved":15262.56,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":13000.0,"achieved":15262.56,"product":"For 600X600  Nano Polish","reason":"No major breakdown .","cycle":"43"}},{"date":"2026-11-17","totalTarget":13000.0,"totalAchieved":15068.16,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":13000.0,"achieved":15068.16,"product":"For 600X600  Nano Polish","reason":"No major breakdown .","cycle":"44"}},{"date":"2026-11-18","totalTarget":13000.0,"totalAchieved":10192.32,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":13000.0,"achieved":10192.32,"product":"For 600X600  Nano Polish","reason":"Kiln AAC blower motor issue & press puncher changed , single press running due to puncher change.","cycle":"44"}},{"date":"2026-11-19","totalTarget":13000.0,"totalAchieved":14340.96,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":13000.0,"achieved":14340.96,"product":"For 600X600  Nano Polish","reason":"Kiln entrance chipping adjustment & CPR unloaded for adjustment and that time broken tile jamming.","cycle":"44"}},{"date":"2026-11-20","totalTarget":13000.0,"totalAchieved":14181.12,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":13000.0,"achieved":14181.12,"product":"For 600X600  Nano Polish","reason":"Single press running due to press NO 05 adjustmen & kiln entrance belt issue.","cycle":"44"}},{"date":"2026-11-21","totalTarget":13000.0,"totalAchieved":14643.36,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":13000.0,"achieved":14643.36,"product":"For 600X600  Nano Polish","reason":"Cycle time reduced to 44 to 45 minutes.","cycle":"45"}},{"date":"2026-11-22","totalTarget":13000.0,"totalAchieved":14680.8,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":13000.0,"achieved":14680.8,"product":"For 600X600  Nano Polish","reason":"No major breakdown .","cycle":"45"}},{"date":"2026-11-23","totalTarget":13000.0,"totalAchieved":14734.08,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":13000.0,"achieved":14734.08,"product":"For 600X600  Nano Polish","reason":"No major breakdown .","cycle":"45"}},{"date":"2026-11-24","totalTarget":13000.0,"totalAchieved":14546.88,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":13000.0,"achieved":14546.88,"product":"For 600X600  Nano Polish","reason":"No major breakdown .","cycle":"45"}},{"date":"2026-11-25","totalTarget":13000.0,"totalAchieved":14665.68,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":13000.0,"achieved":14665.68,"product":"For 600X600  Nano Polish","reason":"Cycle time reduced to 45 to 44 minutes that time kinl gap & CPR unloading  time broken tiles jamming.","cycle":"44"}},{"date":"2026-11-26","totalTarget":15750.0,"totalAchieved":11483.64,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":15750.0,"achieved":11483.64,"product":"For 600X600  VIVID GLOSS","reason":"Production changed NANO POLISH to VIVID GLOSS , kiln roller change & glaze line water pump issues.","cycle":"36"}},{"date":"2026-11-27","totalTarget":18000.0,"totalAchieved":16617.6,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":16617.6,"product":"For 600X600  VIVID GLOSS","reason":"Kiln final cooling fan breaker cable melt due to  electrical issue & glaze line electrical issue.","cycle":"34"}},{"date":"2026-11-28","totalTarget":18000.0,"totalAchieved":19072.8,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":19072.8,"product":"For 600X600  VIVID GLOSS","reason":"Kiln entrance tile breakage & glaze line water spray belt damage.","cycle":"34"}},{"date":"2026-11-29","totalTarget":18000.0,"totalAchieved":19296.0,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":19296.0,"product":"For 600X600  VIVID GLOSS","reason":"Press no.5 puncher changed & kiln entrance belt damage .","cycle":"34"}},{"date":"2026-11-30","totalTarget":18000.0,"totalAchieved":19389.6,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":19389.6,"product":"For 600X600  VIVID GLOSS","reason":"Powder changed & kiln entrance belt damage and tile jamming & single press running due to press cleaning.","cycle":"34"}},{"date":"2026-12-01","totalTarget":18000.0,"totalAchieved":19228.32,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":19228.32,"product":"For 600X600  VIVID GLOSS","reason":"Glaze line tile breakage , kiln entry broken tiles jammed , power faliur & kiln drive moter NO -30 issue .","cycle":"34"}},{"date":"2026-12-02","totalTarget":18000.0,"totalAchieved":19065.6,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":19065.6,"product":"For 600X600  VIVID GLOSS","reason":"Kiln drive motor change & Kiln entrance belt change","cycle":"33.5"}},{"date":"2026-12-03","totalTarget":18000.0,"totalAchieved":20005.92,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":20005.92,"product":"For 600X600  VIVID GLOSS","reason":"No major breakdown .","cycle":"33.5"}},{"date":"2026-12-04","totalTarget":18000.0,"totalAchieved":19738.08,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":19738.08,"product":"For 600X600  VIVID GLOSS","reason":"Cycle time reduced to 33.5 to 35 minutes.","cycle":"33.5"}},{"date":"2026-12-05","totalTarget":18000.0,"totalAchieved":18828.0,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":18828.0,"product":"For 600X600  VIVID GLOSS","reason":"Glaze line spray booth belt issue & cycle time reduced to 35 to 36 minutes, CPR unloading time broken tiles jammed.","cycle":"35"}},{"date":"2026-12-06","totalTarget":18000.0,"totalAchieved":18761.76,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":18761.76,"product":"For 600X600  VIVID GLOSS","reason":"No major breakdown .","cycle":"36"}},{"date":"2026-12-07","totalTarget":18000.0,"totalAchieved":19499.04,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":19499.04,"product":"For 600X600  VIVID GLOSS","reason":"CPR unloading time broken tiles jamming .","cycle":"33.5"}},{"date":"2026-12-08","totalTarget":10000.0,"totalAchieved":3458.88,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":10000.0,"achieved":3458.88,"product":"For 600X1200 Macktile Matt","reason":"Production changed VIVID GLOSS to 60X120 MACKTILE MATT, planed kiln maintenance & kiln roller changed.","cycle":"63"}},{"date":"2026-12-09","totalTarget":10000.0,"totalAchieved":10396.8,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":10000.0,"achieved":10396.8,"product":"For 600X1200 Macktile Matt","reason":"No major breakdown.","cycle":"63"}},{"date":"2026-12-10","totalTarget":10000.0,"totalAchieved":10523.52,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":10000.0,"achieved":10523.52,"product":"For 600X1200 NANO POLISH","reason":"No major breakdown.","cycle":"63"}},{"date":"2026-12-11","totalTarget":10000.0,"totalAchieved":10294.56,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":10000.0,"achieved":10294.56,"product":"For 600X1200 NANO POLISH","reason":"No major breakdown.","cycle":"63"}},{"date":"2026-12-12","totalTarget":10000.0,"totalAchieved":10529.28,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":10000.0,"achieved":10529.28,"product":"For 600X1200 NANO POLISH & MACKTILE MATT","reason":"No major breakdown.","cycle":"63"}},{"date":"2026-12-13","totalTarget":10000.0,"totalAchieved":10527.84,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":10000.0,"achieved":10527.84,"product":"For 600X1200 NANO POLISH & MACKTILE MATT","reason":"No major breakdown.","cycle":"63"}},{"date":"2026-12-14","totalTarget":10000.0,"totalAchieved":10486.08,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":10000.0,"achieved":10486.08,"product":"For 600X1200 NANO POLISH","reason":"No major breakdown.","cycle":"63"}},{"date":"2026-12-15","totalTarget":10000.0,"totalAchieved":10067.76,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":10000.0,"achieved":10067.76,"product":"For 600X1200 NANO POLISH","reason":"Glaze line turner belt issue & kiln entrance tile breakage , R&D sample taken.","cycle":"63"}},{"date":"2026-12-16","totalTarget":10000.0,"totalAchieved":10530.72,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":10000.0,"achieved":10530.72,"product":"For 600X1200 Macktile Matt","reason":"No major breakdown.","cycle":"63"}},{"date":"2026-12-17","totalTarget":18000.0,"totalAchieved":15141.6,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":15141.6,"product":"For 600X600 VIVID GLOSS","reason":"Production changed 60X120 MACKTILE to 60X60 VIVID GLOSS & single press running due to lack of powdr during powder testing.","cycle":"36"}},{"date":"2026-12-18","totalTarget":18000.0,"totalAchieved":17364.96,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":17364.96,"product":"For 600X600 VIVID GLOSS","reason":"Kiln exit barrier issue & cycle time reduced to 35 to 36 minutes","cycle":"36"}},{"date":"2026-12-19","totalTarget":18000.0,"totalAchieved":13879.08,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":13879.08,"product":"For 600X600 VIVID GLOSS","reason":"Kiln exit barrier issue & dryer feeding fast roller gear box shafter damage.","cycle":"36"}},{"date":"2026-12-20","totalTarget":18000.0,"totalAchieved":18536.4,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":18536.4,"product":"For 600X600 VIVID GLOSS","reason":"CPR unloading issue and CPR unloading time broken tile jamming & R&D sample .","cycle":"35"}},{"date":"2026-12-21","totalTarget":18000.0,"totalAchieved":19540.44,"k1":null,"k3":{"size":"300x600","target":13500.0,"achieved":0.0,"product":"Macktile Gloss","reason":"Press chager alarm.","cycle":"47"},"k4":{"size":"600x600","target":18000.0,"achieved":19540.44,"product":"For 600X600 VIVID GLOSS","reason":"No major breakdown.","cycle":"34.5"}}];
+
+    const STORAGE_KEY = 'kiln_morning_reports_v1';
+    const SETTINGS_KEY = 'kiln_morning_settings_v1';
+
+    const KILN_DEFS = [
+      { key: 'k3', title: 'Line Three (Kiln 03)', waLabel: 'Line Three* Kiln output', color: 'amber', defaultSize: '300x600', defaultProduct: 'Macktile Gloss', defaultTarget: 13500, defaultCycle: '47' },
+      { key: 'k4', title: 'Line Four (Kiln 04)', waLabel: 'Line Four* Kiln output', color: 'blue', defaultSize: '600x600', defaultProduct: 'For 600X600 VIVID GLOSS', defaultTarget: 18000, defaultCycle: '35' },
+      { key: 'k1', title: 'Kiln One (Kiln 01)', waLabel: 'Kiln one* Kiln output', color: 'slate', defaultSize: '600x600', defaultProduct: '', defaultTarget: 5000, defaultCycle: '70' }
+    ];
+
+    const QUICK_REASONS = [
+      'No major breakdown.',
+      'Press charger alarm.',
+      'Kiln exit barrier issue',
+      'CPR unloading issue',
+      'Broken tile jamming',
+      'Powder feeding conveyor issue',
+      'Dryer feeding roller issue',
+      'R&D sample taken',
+      'Production changed',
+      'No empty panagon',
+      'Power interruption'
+    ];
+
+    let historyData = [];
+    let activeReasonKiln = 'k4';
+    let currentRange = 'month';
+    let selectedDashMonth = '';
+    let selectedHistoryMonth = 'all';
+    let pendingDeleteDate = null;
+    let charts = { trend: null, share: null, reasons: null };
+
+    function getCurrentMonthKey() {
+      const refDate = document.getElementById('reportDate') && document.getElementById('reportDate').value
+        ? document.getElementById('reportDate').value
+        : (historyData.length ? historyData[historyData.length - 1].date : new Date().toISOString().slice(0, 10));
+      return refDate.slice(0, 7);
+    }
+
+    function fmtMonthLabel(ym) {
+      if (!ym || ym === 'all') return 'All Months';
+      const [y, m] = ym.split('-');
+      const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const idx = parseInt(m, 10) - 1;
+      return `${names[idx] || m} ${y}`;
+    }
+
+    function getAvailableMonths() {
+      const set = new Set();
+      historyData.forEach(r => { if (r.date && r.date.length >= 7) set.add(r.date.slice(0, 7)); });
+      const curDate = document.getElementById('reportDate')?.value;
+      if (curDate && curDate.length >= 7) set.add(curDate.slice(0, 7));
+      return Array.from(set).sort().reverse();
+    }
+
+    function syncMonthControls() {
+      const months = getAvailableMonths();
+      const curYm = getCurrentMonthKey();
+      const dashSel = document.getElementById('dashMonthSelect');
+      const histSel = document.getElementById('historyMonthSelect');
+      if (dashSel) {
+        dashSel.innerHTML = `<option value="">Pick Month...</option>` +
+          months.map(ym => `<option value="${ym}">${fmtMonthLabel(ym)}</option>`).join('');
+        dashSel.value = selectedDashMonth || '';
+      }
+      if (histSel) {
+        histSel.innerHTML = `<option value="all">All Months (${historyData.length})</option>` +
+          months.map(ym => {
+            const cnt = historyData.filter(r => r.date.startsWith(ym)).length;
+            return `<option value="${ym}">${fmtMonthLabel(ym)} (${cnt})</option>`;
+          }).join('');
+        if (selectedHistoryMonth !== 'all' && !months.includes(selectedHistoryMonth)) {
+          selectedHistoryMonth = curYm;
+        }
+        histSel.value = selectedHistoryMonth;
+      }
+      const btnDashCur = document.getElementById('btnDashCurrentMonth');
+      if (btnDashCur) btnDashCur.textContent = `This Month (${fmtMonthLabel(curYm)})`;
+      const btnExpLbl = document.getElementById('btnExportMonthLabel');
+      if (btnExpLbl) btnExpLbl.textContent = `${fmtMonthLabel(curYm)} CSV`;
+      const btnHistCur = document.getElementById('btnHistoryCurrentMonth');
+      if (btnHistCur) {
+        const isCur = selectedHistoryMonth === curYm;
+        btnHistCur.classList.toggle('bg-blue-600', isCur);
+        btnHistCur.classList.toggle('text-white', isCur);
+        btnHistCur.classList.toggle('border-blue-600', isCur);
+        btnHistCur.classList.toggle('bg-slate-50', !isCur);
+        btnHistCur.classList.toggle('text-slate-700', !isCur);
+      }
+    }
+
+    function updateEntryMonthStrip() {
+      const ym = getCurrentMonthKey();
+      const monthRecs = historyData.filter(r => r.date.startsWith(ym));
+      const tgt = monthRecs.reduce((a, r) => a + (r.totalTarget || 0), 0);
+      const ach = monthRecs.reduce((a, r) => a + (r.totalAchieved || 0), 0);
+      const pct = tgt > 0 ? (ach / tgt * 100) : 0;
+      const lbl = document.getElementById('entryMonthLabel');
+      if (lbl) lbl.textContent = fmtMonthLabel(ym);
+      const tEl = document.getElementById('entryMonthTarget');
+      if (tEl) tEl.textContent = `${fmtNum(tgt, 0)} Sqm`;
+      const aEl = document.getElementById('entryMonthAchieved');
+      if (aEl) aEl.textContent = `${fmtNum(ach, 0)} Sqm`;
+      const pEl = document.getElementById('entryMonthPct');
+      if (pEl) {
+        pEl.textContent = `${pct.toFixed(1)}%`;
+        pEl.className = pct >= 95 ? 'text-emerald-600 font-bold' : pct >= 80 ? 'text-amber-600 font-bold' : 'text-red-600 font-bold';
+      }
+      const dEl = document.getElementById('entryMonthDays');
+      if (dEl) dEl.textContent = `${monthRecs.length} day${monthRecs.length === 1 ? '' : 's'} logged`;
+    }
+
+    // Safe localStorage helpers
+    function lsGet(k) {
+      try { return localStorage.getItem(k); } catch (e) { return null; }
+    }
+    function lsSet(k, v) {
+      try { localStorage.setItem(k, v); } catch (e) {}
+    }
+
+    function loadState() {
+      const raw = lsGet(STORAGE_KEY);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            historyData = parsed;
+          } else {
+            historyData = INITIAL_HISTORY.slice();
+          }
+        } catch (e) {
+          historyData = INITIAL_HISTORY.slice();
+        }
+      } else {
+        historyData = INITIAL_HISTORY.slice();
+      }
+      historyData.sort((a, b) => a.date.localeCompare(b.date));
+
+      const sRaw = lsGet(SETTINGS_KEY);
+      if (sRaw) {
+        try {
+          const s = JSON.parse(sRaw);
+          if (s.mdPhone) document.getElementById('mdPhone').value = s.mdPhone;
+          if (typeof s.optBold === 'boolean') document.getElementById('optBold').checked = s.optBold;
+          if (typeof s.optOnlyRunning === 'boolean') document.getElementById('optOnlyRunning').checked = s.optOnlyRunning;
+          if (typeof s.optEmoji === 'boolean') document.getElementById('optEmoji').checked = s.optEmoji;
+          if (s.theme) applyTheme(s.theme, s.customBg, false);
+        } catch (e) {}
+      }
+    }
+
+    function saveHistory() {
+      historyData.sort((a, b) => a.date.localeCompare(b.date));
+      lsSet(STORAGE_KEY, JSON.stringify(historyData));
+      updateHeaderCount();
+    }
+
+    let currentTheme = 'slate';
+    let currentCustomBg = '#f1f5f9';
+
+    const THEME_MAP = {
+      slate: { bg: '#f1f5f9', dark: false },
+      dark:  { bg: '#0f172a', dark: true  },
+      ocean: { bg: '#e0f2fe', dark: false },
+      mint:  { bg: '#dcfce7', dark: false },
+      sand:  { bg: '#fef3c7', dark: false },
+      rose:  { bg: '#ffe4e6', dark: false }
+    };
+
+    function applyTheme(themeName, customHex, persist = true) {
+      currentTheme = themeName || 'slate';
+      if (customHex) currentCustomBg = customHex;
+      const body = document.body;
+      const preset = THEME_MAP[currentTheme];
+
+      if (currentTheme === 'custom') {
+        // Auto-switch dark text vs light text based on luminance
+        const hex = (currentCustomBg || '#f1f5f9').replace('#', '');
+        const r = parseInt(hex.substring(0, 2), 16) || 241;
+        const g = parseInt(hex.substring(2, 4), 16) || 245;
+        const b = parseInt(hex.substring(4, 6), 16) || 249;
+        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        body.classList.toggle('theme-dark', lum < 0.45);
+        document.documentElement.style.setProperty('--app-bg', currentCustomBg);
+        body.style.backgroundColor = currentCustomBg;
+      } else if (preset) {
+        body.classList.toggle('theme-dark', preset.dark);
+        document.documentElement.style.setProperty('--app-bg', preset.bg);
+        body.style.backgroundColor = preset.bg;
+        currentCustomBg = preset.bg;
+      }
+
+      const picker = document.getElementById('customBgPicker');
+      if (picker) picker.value = currentCustomBg;
+
+      document.querySelectorAll('.theme-preset-btn').forEach(btn => {
+        const sw = btn.querySelector('.theme-swatch');
+        if (sw) sw.classList.toggle('active', btn.dataset.theme === currentTheme);
+      });
+
+      if (persist) saveSettings();
+      if (!document.getElementById('view-dashboard').classList.contains('hidden')) {
+        renderDashboard();
+      }
+    }
+
+    function saveSettings() {
+      lsSet(SETTINGS_KEY, JSON.stringify({
+        mdPhone: document.getElementById('mdPhone').value.trim(),
+        optBold: document.getElementById('optBold').checked,
+        optOnlyRunning: document.getElementById('optOnlyRunning').checked,
+        optEmoji: document.getElementById('optEmoji').checked,
+        theme: currentTheme,
+        customBg: currentCustomBg
+      }));
+    }
+
+    function updateHeaderCount() {
+      document.getElementById('headerRecordCount').textContent = `${historyData.length} reports`;
+      syncMonthControls();
+      updateEntryMonthStrip();
+    }
+
+    function fmtNum(n, dec = 2) {
+      const num = Number(n) || 0;
+      return num.toLocaleString('en-US', {
+        minimumFractionDigits: Number.isInteger(num) ? 0 : dec,
+        maximumFractionDigits: dec
+      });
+    }
+
+    function fmtDateDisplay(iso) {
+      if (!iso) return '';
+      const [y, m, d] = iso.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function fmtShortDate(iso) {
+      if (!iso) return '';
+      const [y, m, d] = iso.split('-');
+      return `${d}/${m}`;
+    }
+
+    function showToast(msg, type = 'success') {
+      const c = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        info: 'bg-slate-900 text-white',
+        error: 'bg-red-600 text-white'
+      };
+      el.className = `toast-enter pointer-events-auto rounded-xl px-4 py-2.5 text-xs font-semibold shadow-lg flex items-center gap-2 ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      c.appendChild(el);
+      setTimeout(() => { el.remove(); }, 3000);
+    }
+
+    // Build kiln form cards once
+    function renderKilnForms() {
+      const container = document.getElementById('kilnFormsContainer');
+      container.innerHTML = KILN_DEFS.map(def => {
+        const badgeColor = def.color === 'amber'
+          ? 'bg-amber-100 text-amber-800 border-amber-200'
+          : def.color === 'blue'
+            ? 'bg-blue-100 text-blue-800 border-blue-200'
+            : 'bg-slate-200 text-slate-700 border-slate-300';
+        const dotColor = def.color === 'amber'
+          ? 'bg-amber-500'
+          : def.color === 'blue'
+            ? 'bg-blue-600'
+            : 'bg-slate-500';
+        return `
+        <div id="card-${def.key}" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden transition">
+          <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="w-2.5 h-2.5 rounded-full ${dotColor}"></span>
+              <h3 class="text-sm font-bold text-slate-900">${def.title}</h3>
+              <span id="pct-badge-${def.key}" class="text-[11px] font-bold px-2 py-0.5 rounded-full border ${badgeColor}">0%</span>
+            </div>
+            <div class="flex items-center gap-3 text-xs">
+              <label class="inline-flex items-center gap-1.5 font-medium text-slate-700 cursor-pointer">
+                <input id="${def.key}-enabled" type="checkbox" class="kiln-input rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                Active
+              </label>
+              <label class="inline-flex items-center gap-1.5 font-medium text-slate-700 cursor-pointer" title="Include this kiln's target in Total Kiln Target">
+                <input id="${def.key}-inTotal" type="checkbox" class="kiln-input rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+                Count in Total
+              </label>
+            </div>
+          </div>
+
+          <div id="body-${def.key}" class="p-4 space-y-3">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1">Tile Size</label>
+                <input id="${def.key}-size" type="text" placeholder="600x600" class="kiln-input w-full px-2.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1">Target (Sqm)</label>
+                <input id="${def.key}-target" type="number" step="0.01" placeholder="18000" class="kiln-input w-full px-2.5 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1">Achieved (Sqm)</label>
+                <input id="${def.key}-achieved" type="number" step="0.01" placeholder="0" class="kiln-input w-full px-2.5 py-2 rounded-xl border border-slate-300 text-sm font-bold text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1">Cycle Time (min)</label>
+                <input id="${def.key}-cycle" type="text" placeholder="35" class="kiln-input w-full px-2.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+              <div class="sm:col-span-2">
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1">Product / Note</label>
+                <input id="${def.key}-product" type="text" placeholder="e.g. For 600X600 VIVID GLOSS" class="kiln-input w-full px-2.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+              <div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex items-center justify-between">
+                <span class="text-[11px] font-semibold text-slate-500">Variation</span>
+                <span id="var-${def.key}" class="text-sm font-bold text-slate-800">0 Sqm</span>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 mb-1">Reason for the gap / Downtime note</label>
+              <textarea id="${def.key}-reason" rows="2" placeholder="Enter breakdown / downtime reason or 'No major breakdown.'" class="kiln-input reason-box w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y" data-kiln="${def.key}"></textarea>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+
+      // Attach listeners
+      container.querySelectorAll('.kiln-input').forEach(el => {
+        el.addEventListener('input', onFormChanged);
+        el.addEventListener('change', onFormChanged);
+      });
+      container.querySelectorAll('.reason-box').forEach(el => {
+        el.addEventListener('focus', () => {
+          activeReasonKiln = el.dataset.kiln;
+          const def = KILN_DEFS.find(d => d.key === activeReasonKiln);
+          document.getElementById('activeReasonKilnLabel').textContent = def ? def.title : activeReasonKiln;
+        });
+      });
+
+      // Quick reason chips
+      const chipWrap = document.getElementById('quickReasonChips');
+      chipWrap.innerHTML = QUICK_REASONS.map(r =>
+        `<button type="button" data-reason="${r.replace(/"/g, '&quot;')}" class="reason-chip px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-100 hover:text-blue-800 text-slate-700 text-[11px] font-medium border border-slate-200 transition">${r}</button>`
+      ).join('');
+      chipWrap.querySelectorAll('.reason-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const ta = document.getElementById(`${activeReasonKiln}-reason`);
+          if (!ta) return;
+          const text = btn.dataset.reason;
+          const cur = ta.value.trim();
+          if (text === 'No major breakdown.') {
+            ta.value = text;
+          } else if (!cur || cur.toLowerCase().includes('no major breakdown')) {
+            ta.value = text;
+          } else if (!cur.toLowerCase().includes(text.toLowerCase())) {
+            ta.value = cur.replace(/\.$/, '') + ' & ' + text;
+          }
+          onFormChanged();
+          ta.focus();
+        });
+      });
+    }
+
+    function populateFormFromRecord(rec, opts = { clearOutputs: false }) {
+      if (!rec) return;
+      KILN_DEFS.forEach(def => {
+        const line = rec[def.key];
+        const enabledEl = document.getElementById(`${def.key}-enabled`);
+        const inTotalEl = document.getElementById(`${def.key}-inTotal`);
+        if (line) {
+          enabledEl.checked = true;
+          inTotalEl.checked = (Number(line.achieved) > 0) || (rec.totalTarget > 0 && Math.abs(rec.totalTarget - (Number(line.target) || 0)) < 1) || (def.key === 'k4' && Number(line.target) > 0);
+          document.getElementById(`${def.key}-size`).value = line.size || def.defaultSize;
+          document.getElementById(`${def.key}-target`).value = line.target || '';
+          document.getElementById(`${def.key}-achieved`).value = opts.clearOutputs ? '' : (line.achieved ?? '');
+          document.getElementById(`${def.key}-cycle`).value = line.cycle || def.defaultCycle;
+          document.getElementById(`${def.key}-product`).value = line.product || '';
+          document.getElementById(`${def.key}-reason`).value = opts.clearOutputs ? '' : (line.reason || '');
+        } else {
+          enabledEl.checked = false;
+          inTotalEl.checked = false;
+          document.getElementById(`${def.key}-size`).value = def.defaultSize;
+          document.getElementById(`${def.key}-target`).value = def.defaultTarget;
+          document.getElementById(`${def.key}-achieved`).value = '';
+          document.getElementById(`${def.key}-cycle`).value = def.defaultCycle;
+          document.getElementById(`${def.key}-product`).value = def.defaultProduct;
+          document.getElementById(`${def.key}-reason`).value = '';
+        }
+      });
+
+      // Refine inTotal accurately if record has a totalTarget matching a subset sum
+      if (rec.totalTarget > 0) {
+        const activeKeys = KILN_DEFS.filter(d => rec[d.key]).map(d => d.key);
+        const sumAll = activeKeys.reduce((s, k) => s + (Number(rec[k].target) || 0), 0);
+        const sumPos = activeKeys.reduce((s, k) => s + ((Number(rec[k].achieved) > 0) ? (Number(rec[k].target) || 0) : 0), 0);
+        if (Math.abs(sumAll - rec.totalTarget) < 5) {
+          activeKeys.forEach(k => { document.getElementById(`${k}-inTotal`).checked = true; });
+          document.getElementById('manualTargetToggle').checked = false;
+          document.getElementById('manualTargetInput').disabled = true;
+          document.getElementById('manualTargetInput').value = '';
+        } else if (Math.abs(sumPos - rec.totalTarget) < 5 && sumPos > 0) {
+          activeKeys.forEach(k => { document.getElementById(`${k}-inTotal`).checked = (Number(rec[k].achieved) > 0); });
+          document.getElementById('manualTargetToggle').checked = false;
+          document.getElementById('manualTargetInput').disabled = true;
+          document.getElementById('manualTargetInput').value = '';
+        } else {
+          document.getElementById('manualTargetToggle').checked = true;
+          document.getElementById('manualTargetInput').disabled = false;
+          document.getElementById('manualTargetInput').value = rec.totalTarget;
+        }
+      } else {
+        document.getElementById('manualTargetToggle').checked = false;
+        document.getElementById('manualTargetInput').disabled = true;
+        document.getElementById('manualTargetInput').value = '';
+      }
+      onFormChanged();
+    }
+
+    function readFormAsRecord() {
+      const dateStr = document.getElementById('reportDate').value;
+      let autoTarget = 0;
+      let totalAchieved = 0;
+      const rec = { date: dateStr, totalTarget: 0, totalAchieved: 0, k1: null, k3: null, k4: null };
+
+      KILN_DEFS.forEach(def => {
+        const enabled = document.getElementById(`${def.key}-enabled`).checked;
+        const inTotal = document.getElementById(`${def.key}-inTotal`).checked;
+        const target = parseFloat(document.getElementById(`${def.key}-target`).value) || 0;
+        const achieved = parseFloat(document.getElementById(`${def.key}-achieved`).value) || 0;
+        if (enabled) {
+          rec[def.key] = {
+            size: document.getElementById(`${def.key}-size`).value.trim(),
+            target: Math.round(target * 100) / 100,
+            achieved: Math.round(achieved * 100) / 100,
+            product: document.getElementById(`${def.key}-product`).value.trim(),
+            reason: document.getElementById(`${def.key}-reason`).value.trim(),
+            cycle: document.getElementById(`${def.key}-cycle`).value.trim()
+          };
+          totalAchieved += achieved;
+          if (inTotal) autoTarget += target;
+        }
+      });
+
+      const manualOn = document.getElementById('manualTargetToggle').checked;
+      const manualVal = parseFloat(document.getElementById('manualTargetInput').value) || 0;
+      rec.totalTarget = Math.round((manualOn && manualVal > 0 ? manualVal : autoTarget) * 100) / 100;
+      rec.totalAchieved = Math.round(totalAchieved * 100) / 100;
+      return rec;
+    }
+
+    function buildWhatsAppMessage(rec) {
+      const useBold = document.getElementById('optBold').checked;
+      const onlyRunning = document.getElementById('optOnlyRunning').checked;
+      const useEmoji = document.getElementById('optEmoji').checked;
+      const b = s => useBold ? `*${s}*` : s;
+
+      const runningKeys = KILN_DEFS.filter(def => {
+        const line = rec[def.key];
+        if (!line) return false;
+        return onlyRunning ? (line.achieved > 0) : true;
+      });
+      const keysToSum = onlyRunning ? runningKeys : KILN_DEFS.filter(d => rec[d.key]);
+      const msgTarget = onlyRunning && keysToSum.length > 0
+        ? (rec.totalTarget > 0 ? rec.totalTarget : keysToSum.reduce((sum, d) => sum + (rec[d.key].target || 0), 0))
+        : rec.totalTarget;
+      const msgAchieved = onlyRunning && keysToSum.length > 0
+        ? keysToSum.reduce((sum, d) => sum + (rec[d.key].achieved || 0), 0)
+        : rec.totalAchieved;
+
+      const totalPct = msgTarget > 0 ? (msgAchieved / msgTarget * 100).toFixed(1) : '0.0';
+      const lines = [];
+      lines.push(b(fmtDateDisplay(rec.date)));
+      lines.push(`${useEmoji ? '🎯 ' : ''}Total Kiln Target : ${b(fmtNum(msgTarget) + ' SQM')}`);
+      lines.push(`${useEmoji ? '✅ ' : ''}Achieved : ${b(fmtNum(msgAchieved) + ' SQM')} (${totalPct}%)`);
+
+      KILN_DEFS.forEach(def => {
+        const line = rec[def.key];
+        if (!line) return;
+        if (onlyRunning && line.achieved <= 0) return;
+
+        const pct = line.target > 0 ? (line.achieved / line.target * 100).toFixed(1) : '0.0';
+        const diff = line.achieved - line.target;
+        const diffSign = diff > 0 ? '+' : '';
+        const icon = useEmoji ? (line.achieved >= line.target && line.target > 0 ? '🟢 ' : line.achieved <= 0 ? '🔴 ' : '🟡 ') : '';
+
+        lines.push('');
+        lines.push(`${icon}${b(def.waLabel)}`);
+        if (line.size) lines.push(line.size);
+        const prodSuffix = line.product ? ` (${line.product})` : '';
+        lines.push(`Kiln Target : ${fmtNum(line.target)} Sqm${prodSuffix}`);
+        lines.push(`Achieved : ${fmtNum(line.achieved)} Sqm (${pct}%)`);
+        lines.push(`Variation : ${diffSign}${fmtNum(diff)} Sqm`);
+        lines.push(`Reason for the gap : ${line.reason || '—'}`);
+        if (line.cycle) {
+          lines.push(`(Kiln cycle time : ${line.cycle} min)`);
+        }
+      });
+
+      return lines.join('\n');
+    }
+
+    function onFormChanged() {
+      const rec = readFormAsRecord();
+
+      // Dim inactive cards
+      KILN_DEFS.forEach(def => {
+        const enabled = document.getElementById(`${def.key}-enabled`).checked;
+        const body = document.getElementById(`body-${def.key}`);
+        const badge = document.getElementById(`pct-badge-${def.key}`);
+        const varEl = document.getElementById(`var-${def.key}`);
+        if (enabled && rec[def.key]) {
+          body.classList.remove('opacity-45', 'pointer-events-none');
+          const line = rec[def.key];
+          const pct = line.target > 0 ? (line.achieved / line.target * 100) : 0;
+          const diff = line.achieved - line.target;
+          badge.textContent = `${pct.toFixed(1)}%`;
+          badge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full border ' + (
+            pct >= 100 ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+            : pct >= 80 ? 'bg-amber-100 text-amber-800 border-amber-200'
+            : 'bg-red-100 text-red-700 border-red-200'
+          );
+          varEl.textContent = `${diff > 0 ? '+' : ''}${fmtNum(diff)} Sqm`;
+          varEl.className = 'text-sm font-bold ' + (diff >= 0 ? 'text-emerald-600' : 'text-red-600');
+        } else {
+          body.classList.add('opacity-45', 'pointer-events-none');
+          badge.textContent = 'OFF';
+          badge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full border bg-slate-100 text-slate-500 border-slate-200';
+          varEl.textContent = '—';
+          varEl.className = 'text-sm font-bold text-slate-400';
+        }
+      });
+
+      // Total header strip
+      document.getElementById('liveTotalTarget').textContent = `${fmtNum(rec.totalTarget)} Sqm`;
+      document.getElementById('liveTotalAchieved').textContent = `${fmtNum(rec.totalAchieved)} Sqm`;
+      const totalPct = rec.totalTarget > 0 ? (rec.totalAchieved / rec.totalTarget * 100) : 0;
+      const pctEl = document.getElementById('liveTotalPct');
+      pctEl.textContent = `${totalPct.toFixed(1)}%`;
+      pctEl.className = 'text-sm sm:text-base font-extrabold ' + (
+        totalPct >= 100 ? 'text-emerald-600' : totalPct >= 80 ? 'text-amber-600' : 'text-red-600'
+      );
+
+      // Sync Running Kiln quick pills
+      KILN_DEFS.forEach(def => {
+        const pill = document.getElementById(`pill-${def.key}`);
+        if (!pill) return;
+        const enabled = document.getElementById(`${def.key}-enabled`).checked;
+        pill.classList.toggle('running', enabled);
+        pill.classList.toggle('stopped', !enabled);
+      });
+      const onlyRunEl = document.getElementById('optOnlyRunning');
+      const modeText = document.getElementById('runningModeText');
+      if (modeText && onlyRunEl) {
+        modeText.textContent = onlyRunEl.checked ? 'only running kilns' : 'all active + stopped kilns';
+      }
+
+      // Preview
+      document.getElementById('previewDateBadge').textContent = fmtDateDisplay(rec.date);
+      document.getElementById('waPreviewText').textContent = buildWhatsAppMessage(rec);
+    }
+
+    function checkDateBanner(dateStr) {
+      const banner = document.getElementById('dateStatusBanner');
+      const existing = historyData.find(r => r.date === dateStr);
+      if (existing) {
+        banner.className = 'rounded-xl px-4 py-2.5 text-xs font-medium flex items-center justify-between gap-2 bg-blue-50 text-blue-800 border border-blue-200';
+        banner.innerHTML = `<span>Loaded saved report for <strong>${fmtDateDisplay(dateStr)}</strong>. Edit any field and press <strong>Save Report</strong> to update it.</span>`;
+        banner.classList.remove('hidden');
+      } else {
+        banner.className = 'rounded-xl px-4 py-2.5 text-xs font-medium flex items-center justify-between gap-2 bg-emerald-50 text-emerald-800 border border-emerald-200';
+        banner.innerHTML = `<span>New report for <strong>${fmtDateDisplay(dateStr)}</strong>. Targets pre-filled from your previous day.</span>`;
+        banner.classList.remove('hidden');
+      }
+    }
+
+    function loadDateIntoForm(dateStr) {
+      document.getElementById('reportDate').value = dateStr;
+      const existing = historyData.find(r => r.date === dateStr);
+      if (existing) {
+        populateFormFromRecord(existing, { clearOutputs: false });
+      } else if (historyData.length > 0) {
+        populateFormFromRecord(historyData[historyData.length - 1], { clearOutputs: true });
+      }
+      checkDateBanner(dateStr);
+      syncMonthControls();
+      updateEntryMonthStrip();
+    }
+
+    function saveCurrentReport(silent = false) {
+      const rec = readFormAsRecord();
+      if (!rec.date) {
+        showToast('Please select a report date.', 'error');
+        return null;
+      }
+      const idx = historyData.findIndex(r => r.date === rec.date);
+      if (idx >= 0) {
+        historyData[idx] = rec;
+      } else {
+        historyData.push(rec);
+      }
+      saveHistory();
+      checkDateBanner(rec.date);
+      if (!silent) showToast(`Saved report for ${fmtDateDisplay(rec.date)}!`, 'success');
+      if (!document.getElementById('view-dashboard').classList.contains('hidden')) renderDashboard();
+      if (!document.getElementById('view-history').classList.contains('hidden')) renderHistory();
+      return rec;
+    }
+
+    function copyTextToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast('Message copied! Paste in WhatsApp.', 'success');
+        }).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Message copied! Paste in WhatsApp.', 'success');
+      } catch (e) {
+        showToast('Select the message text to copy.', 'info');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function openWhatsApp(msg) {
+      saveSettings();
+      const rawPhone = document.getElementById('mdPhone').value.replace(/[^\d]/g, '');
+      const encoded = encodeURIComponent(msg);
+      const url = rawPhone
+        ? `https://wa.me/${rawPhone}?text=${encoded}`
+        : `https://api.whatsapp.com/send?text=${encoded}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    // ==================== DASHBOARD ====================
+    function getFilteredHistory() {
+      if (currentRange === 'all') return historyData.slice();
+      if (currentRange === 'month') {
+        const ym = getCurrentMonthKey();
+        return historyData.filter(r => r.date.startsWith(ym));
+      }
+      if (currentRange === 'pick' && selectedDashMonth) {
+        return historyData.filter(r => r.date.startsWith(selectedDashMonth));
+      }
+      const n = parseInt(currentRange, 10) || 30;
+      return historyData.slice(-n);
+    }
+
+    function categorizeReasons(records) {
+      const patterns = [
+        { label: 'Press charger alarm', re: /press\s*chag?er|press\s*issue|single\s*press/i },
+        { label: 'No major breakdown', re: /no\s*major\s*breakdown/i },
+        { label: 'Broken tile / jamming', re: /jam+ing|jam\b|broken\s*tile/i },
+        { label: 'CPR unloading / alignment', re: /\bcpr\b/i },
+        { label: 'Conveyor / powder feeding', re: /conveyor|converyor|powder|m11/i },
+        { label: 'Kiln exit barrier / entry', re: /exit\s*barrier|entry\s*table|kiln\s*exit|kiln\s*entry/i },
+        { label: 'No empty panagon', re: /panagon/i },
+        { label: 'Production / glaze change', re: /production\s*change|glaze|engobe|changed\s*to/i },
+        { label: 'Dryer / gearbox / roller', re: /dryer|gear\s*box|roller|shaft/i },
+        { label: 'R&D / sample testing', re: /r\s*&\s*d|sample|testing/i },
+        { label: 'Digital printing issue', re: /digital\s*print/i },
+        { label: 'Car loading / unloading', re: /car\s*load/i }
+      ];
+      const counts = {};
+      records.forEach(rec => {
+        ['k1', 'k3', 'k4'].forEach(k => {
+          const line = rec[k];
+          if (!line || !line.reason) return;
+          patterns.forEach(p => {
+            if (p.re.test(line.reason)) {
+              counts[p.label] = (counts[p.label] || 0) + 1;
+            }
+          });
+        });
+      });
+      return Object.entries(counts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 8);
+    }
+
+    function renderDashboard() {
+      const data = getFilteredHistory();
+      if (!data.length) return;
+
+      document.getElementById('dashSubtitle').textContent = `${data.length} days • ${fmtDateDisplay(data[0].date)} to ${fmtDateDisplay(data[data.length - 1].date)}`;
+
+      const totalTgt = data.reduce((s, r) => s + (r.totalTarget || 0), 0);
+      const totalAch = data.reduce((s, r) => s + (r.totalAchieved || 0), 0);
+      const totalVar = totalAch - totalTgt;
+      const pct = totalTgt > 0 ? (totalAch / totalTgt * 100) : 0;
+      const hitDays = data.filter(r => r.totalTarget > 0 && r.totalAchieved >= r.totalTarget).length;
+      const avgDaily = totalAch / data.length;
+      const latest = data[data.length - 1];
+      const latestPct = latest.totalTarget > 0 ? (latest.totalAchieved / latest.totalTarget * 100) : 0;
+
+      document.getElementById('kpiTotalAchieved').textContent = `${fmtNum(totalAch, 0)} Sqm`;
+      document.getElementById('kpiTotalTargetSub').textContent = `of ${fmtNum(totalTgt, 0)} Sqm target`;
+      const pctEl = document.getElementById('kpiAvgPct');
+      pctEl.textContent = `${pct.toFixed(1)}%`;
+      pctEl.className = 'text-2xl font-extrabold ' + (pct >= 95 ? 'text-emerald-600' : pct >= 80 ? 'text-amber-600' : 'text-red-600');
+      document.getElementById('kpiHitDaysSub').textContent = `${hitDays} / ${data.length} days hit ≥ 100%`;
+
+      const varEl = document.getElementById('kpiTotalVar');
+      varEl.textContent = `${totalVar > 0 ? '+' : ''}${fmtNum(totalVar, 0)}`;
+      varEl.className = 'text-2xl font-extrabold ' + (totalVar >= 0 ? 'text-emerald-600' : 'text-red-600');
+      document.getElementById('kpiAvgDailySub').textContent = `Avg daily output: ${fmtNum(avgDaily, 0)} Sqm`;
+
+      document.getElementById('kpiLatestVal').textContent = `${fmtNum(latest.totalAchieved, 0)} Sqm`;
+      document.getElementById('kpiLatestSub').textContent = `${fmtDateDisplay(latest.date)} • ${latestPct.toFixed(1)}% of target`;
+
+      // Destroy previous charts
+      Object.keys(charts).forEach(k => { if (charts[k]) { charts[k].destroy(); charts[k] = null; } });
+      const isDark = document.body.classList.contains('theme-dark');
+      const chartText = isDark ? '#cbd5e1' : '#334155';
+      const chartGrid = isDark ? '#334155' : '#e2e8f0';
+      const targetLineColor = isDark ? '#f8fafc' : '#0f172a';
+      Chart.defaults.color = chartText;
+
+      // Chart 1: Target vs Achieved
+      const labels = data.map(r => fmtShortDate(r.date));
+      const achievedSeries = data.map(r => r.totalAchieved);
+      const targetSeries = data.map(r => r.totalTarget);
+      const barColors = data.map(r => {
+        const p = r.totalTarget > 0 ? r.totalAchieved / r.totalTarget : 1;
+        if (p >= 1) return '#16a34a';
+        if (p >= 0.85) return '#2563eb';
+        return '#ef4444';
+      });
+
+      charts.trend = new Chart(document.getElementById('chartTargetVsAchieved'), {
+        data: {
+          labels,
+          datasets: [
+            {
+              type: 'bar',
+              label: 'Achieved (Sqm)',
+              data: achievedSeries,
+              backgroundColor: barColors,
+              borderRadius: 4,
+              maxBarThickness: 28
+            },
+            {
+              type: 'line',
+              label: 'Target (Sqm)',
+              data: targetSeries,
+              borderColor: targetLineColor,
+              borderWidth: 2,
+              borderDash: [5, 4],
+              pointRadius: data.length > 40 ? 0 : 2,
+              tension: 0.15,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                label: ctx => `${ctx.dataset.label}: ${fmtNum(ctx.parsed.y)} Sqm`
+              }
+            }
+          },
+          scales: {
+            y: { beginAtZero: true, grid: { color: chartGrid }, ticks: { font: { size: 11 } } },
+            x: { grid: { display: false }, ticks: { maxTicksLimit: 12, font: { size: 11 } } }
+          }
+        }
+      });
+
+      // Chart 2: Output Share by Kiln
+      const sumK1 = data.reduce((s, r) => s + (r.k1 ? r.k1.achieved : 0), 0);
+      const sumK3 = data.reduce((s, r) => s + (r.k3 ? r.k3.achieved : 0), 0);
+      const sumK4 = data.reduce((s, r) => s + (r.k4 ? r.k4.achieved : 0), 0);
+
+      charts.share = new Chart(document.getElementById('chartKilnShare'), {
+        type: 'doughnut',
+        data: {
+          labels: ['Line Four (K4)', 'Line Three (K3)', 'Kiln One (K1)'],
+          datasets: [{
+            data: [sumK4, sumK3, sumK1],
+            backgroundColor: ['#2563eb', '#f59e0b', '#64748b'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '62%',
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                label: ctx => {
+                  const total = sumK1 + sumK3 + sumK4 || 1;
+                  return `${ctx.label}: ${fmtNum(ctx.parsed, 0)} Sqm (${(ctx.parsed / total * 100).toFixed(1)}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+      // Chart 3: Downtime Reasons
+      const reasonEntries = categorizeReasons(data);
+      charts.reasons = new Chart(document.getElementById('chartReasons'), {
+        type: 'bar',
+        data: {
+          labels: reasonEntries.map(e => e[0]),
+          datasets: [{
+            label: 'Mentions',
+            data: reasonEntries.map(e => e[1]),
+            backgroundColor: reasonEntries.map(e => e[0] === 'No major breakdown' ? '#16a34a' : '#ea580c'),
+            borderRadius: 5,
+            barThickness: 18
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { beginAtZero: true, grid: { color: chartGrid }, ticks: { stepSize: 1, font: { size: 11 } } },
+            y: { grid: { display: false }, ticks: { font: { size: 11 } } }
+          }
+        }
+      });
+
+      // Recent Snapshot Table (latest 10)
+      const tbody = document.getElementById('recentDashTable');
+      const recent = data.slice(-10).reverse();
+      tbody.innerHTML = recent.map(r => {
+        const diff = r.totalAchieved - r.totalTarget;
+        const p = r.totalTarget > 0 ? (r.totalAchieved / r.totalTarget * 100) : 0;
+        const badgeCls = p >= 100 ? 'bg-emerald-100 text-emerald-800' : p >= 85 ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-700';
+        return `
+        <tr data-open-date="${r.date}" class="hover:bg-slate-50 cursor-pointer transition">
+          <td class="py-2 pr-2 font-semibold text-slate-800">${fmtDateDisplay(r.date)}</td>
+          <td class="py-2 px-2 text-right text-slate-600">${fmtNum(r.totalTarget, 0)}</td>
+          <td class="py-2 px-2 text-right font-semibold text-slate-900">${fmtNum(r.totalAchieved, 0)}</td>
+          <td class="py-2 px-2 text-right font-semibold ${diff >= 0 ? 'text-emerald-600' : 'text-red-600'}">${diff > 0 ? '+' : ''}${fmtNum(diff, 0)}</td>
+          <td class="py-2 pl-2 text-right"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${badgeCls}">${p.toFixed(1)}%</span></td>
+        </tr>`;
+      }).join('');
+      tbody.querySelectorAll('tr[data-open-date]').forEach(tr => {
+        tr.addEventListener('click', () => {
+          loadDateIntoForm(tr.dataset.openDate);
+          switchTab('entry');
+        });
+      });
+    }
+
+    // ==================== HISTORY TABLE ====================
+    function renderHistory() {
+      syncMonthControls();
+      const q = document.getElementById('historySearch').value.trim().toLowerCase();
+      const filtered = historyData.slice().reverse().filter(r => {
+        if (selectedHistoryMonth !== 'all' && !r.date.startsWith(selectedHistoryMonth)) return false;
+        if (!q) return true;
+        const hay = [
+          r.date, fmtDateDisplay(r.date),
+          r.k1 ? `${r.k1.product} ${r.k1.reason}` : '',
+          r.k3 ? `${r.k3.product} ${r.k3.reason}` : '',
+          r.k4 ? `${r.k4.product} ${r.k4.reason}` : ''
+        ].join(' ').toLowerCase();
+        return hay.includes(q);
+      });
+
+      const tbody = document.getElementById('historyTableBody');
+      tbody.innerHTML = filtered.slice(0, 200).map(r => {
+        const p = r.totalTarget > 0 ? (r.totalAchieved / r.totalTarget * 100) : 0;
+        const badgeCls = p >= 100 ? 'bg-emerald-100 text-emerald-800' : p >= 85 ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-700';
+        const parts = [];
+        if (r.k3) parts.push(`<strong>K3:</strong> ${fmtNum(r.k3.achieved, 0)} ${r.k3.reason ? '— ' + r.k3.reason : ''}`);
+        if (r.k4) parts.push(`<strong>K4:</strong> ${fmtNum(r.k4.achieved, 0)} ${r.k4.reason ? '— ' + r.k4.reason : ''}`);
+        if (r.k1) parts.push(`<strong>K1:</strong> ${fmtNum(r.k1.achieved, 0)}`);
+        return `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-2.5 font-semibold text-slate-900 whitespace-nowrap">${fmtDateDisplay(r.date)}</td>
+          <td class="px-4 py-2.5 text-right text-slate-600 whitespace-nowrap">${fmtNum(r.totalTarget, 0)}</td>
+          <td class="px-4 py-2.5 text-right font-bold text-slate-900 whitespace-nowrap">${fmtNum(r.totalAchieved, 0)}</td>
+          <td class="px-4 py-2.5 text-right whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${badgeCls}">${p.toFixed(1)}%</span></td>
+          <td class="px-4 py-2.5 text-xs text-slate-600 max-w-md truncate">${parts.join(' | ')}</td>
+          <td class="px-4 py-2.5 text-right whitespace-nowrap">
+            <div class="inline-flex items-center gap-1">
+              <button type="button" data-action="edit" data-date="${r.date}" class="p-1.5 rounded-lg hover:bg-blue-100 text-blue-600" title="Edit in form">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" data-action="wa" data-date="${r.date}" class="p-1.5 rounded-lg hover:bg-emerald-100 text-emerald-600" title="Send WhatsApp">
+                <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" data-action="del" data-date="${r.date}" class="p-1.5 rounded-lg hover:bg-red-100 text-red-600" title="Delete">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+
+      document.getElementById('historyFooterInfo').textContent = `Showing ${Math.min(filtered.length, 200)} of ${filtered.length} matching records`;
+
+      tbody.querySelectorAll('button[data-action]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const d = btn.dataset.date;
+          const act = btn.dataset.action;
+          const rec = historyData.find(x => x.date === d);
+          if (!rec) return;
+          if (act === 'edit') {
+            loadDateIntoForm(d);
+            switchTab('entry');
+          } else if (act === 'wa') {
+            openWhatsApp(buildWhatsAppMessage(rec));
+          } else if (act === 'del') {
+            pendingDeleteDate = d;
+            document.getElementById('deleteModalDate').textContent = fmtDateDisplay(d);
+            document.getElementById('deleteModal').classList.remove('hidden');
+          }
+        });
+      });
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function exportCSV(records = historyData, filename = 'kiln_morning_reports.csv') {
+      if (!records.length) {
+        showToast('No records to export for this period.', 'info');
+        return;
+      }
+      const headers = [
+        'Date', 'Total_Target', 'Total_Achieved', 'Total_Pct',
+        'K3_Size', 'K3_Target', 'K3_Achieved', 'K3_Product', 'K3_Cycle', 'K3_Reason',
+        'K4_Size', 'K4_Target', 'K4_Achieved', 'K4_Product', 'K4_Cycle', 'K4_Reason',
+        'K1_Size', 'K1_Target', 'K1_Achieved', 'K1_Product', 'K1_Cycle', 'K1_Reason'
+      ];
+      const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const rows = [headers.join(',')];
+      records.forEach(r => {
+        const pct = r.totalTarget > 0 ? (r.totalAchieved / r.totalTarget * 100).toFixed(1) : '0.0';
+        const lk = k => r[k] ? [r[k].size, r[k].target, r[k].achieved, r[k].product, r[k].cycle, r[k].reason] : ['', '', '', '', '', ''];
+        rows.push([r.date, r.totalTarget, r.totalAchieved, pct, ...lk('k3'), ...lk('k4'), ...lk('k1')].map(esc).join(','));
+      });
+      downloadBlob(rows.join('\n'), filename, 'text/csv;charset=utf-8;');
+      showToast(`Exported ${records.length} row(s)!`, 'success');
+    }
+
+    function downloadBlob(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function switchTab(tab) {
+      ['entry', 'dashboard', 'history'].forEach(t => {
+        const view = document.getElementById(`view-${t}`);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+          view.classList.remove('hidden');
+          btn.classList.add('active');
+          btn.classList.remove('text-slate-600');
+        } else {
+          view.classList.add('hidden');
+          btn.classList.remove('active');
+          btn.classList.add('text-slate-600');
+        }
+      });
+      if (tab === 'dashboard') renderDashboard();
+      if (tab === 'history') renderHistory();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // ==================== INIT ====================
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      updateHeaderCount();
+      renderKilnForms();
+
+      // Wire tabs
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Date change
+      document.getElementById('reportDate').addEventListener('change', e => {
+        loadDateIntoForm(e.target.value);
+      });
+
+      document.getElementById('btnNewToday').addEventListener('click', () => {
+        const d = new Date();
+        const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        loadDateIntoForm(iso);
+      });
+
+      document.getElementById('btnLoadPrev').addEventListener('click', () => {
+        if (!historyData.length) return;
+        const curDate = document.getElementById('reportDate').value;
+        const prev = historyData.filter(r => r.date < curDate).pop() || historyData[historyData.length - 1];
+        populateFormFromRecord(prev, { clearOutputs: true });
+        showToast(`Copied setup from ${fmtDateDisplay(prev.date)}`, 'info');
+      });
+
+      document.getElementById('btnClearOutputs').addEventListener('click', () => {
+        KILN_DEFS.forEach(def => {
+          document.getElementById(`${def.key}-achieved`).value = '';
+          document.getElementById(`${def.key}-reason`).value = '';
+        });
+        onFormChanged();
+        showToast('Cleared achieved values & reasons', 'info');
+      });
+
+      document.getElementById('manualTargetToggle').addEventListener('change', e => {
+        document.getElementById('manualTargetInput').disabled = !e.target.checked;
+        onFormChanged();
+      });
+      document.getElementById('manualTargetInput').addEventListener('input', onFormChanged);
+
+      // Running Kiln quick pills
+      KILN_DEFS.forEach(def => {
+        const pill = document.getElementById(`pill-${def.key}`);
+        if (!pill) return;
+        pill.addEventListener('click', () => {
+          const enEl = document.getElementById(`${def.key}-enabled`);
+          const totEl = document.getElementById(`${def.key}-inTotal`);
+          const next = !enEl.checked;
+          enEl.checked = next;
+          totEl.checked = next;
+          if (!next) {
+            document.getElementById(`${def.key}-achieved`).value = '';
+          }
+          onFormChanged();
+          showToast(`${def.title} turned ${next ? 'ON (Running)' : 'OFF (Stopped)'}`, 'info');
+        });
+      });
+
+      // Theme Switcher events
+      const btnTheme = document.getElementById('btnThemeToggle');
+      const themePanel = document.getElementById('themePanel');
+      btnTheme.addEventListener('click', e => {
+        e.stopPropagation();
+        themePanel.classList.toggle('hidden');
+      });
+      document.getElementById('btnCloseTheme').addEventListener('click', () => {
+        themePanel.classList.add('hidden');
+      });
+      document.addEventListener('click', e => {
+        if (!themePanel.contains(e.target) && !btnTheme.contains(e.target)) {
+          themePanel.classList.add('hidden');
+        }
+      });
+      document.querySelectorAll('.theme-preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          applyTheme(btn.dataset.theme, null, true);
+          showToast(`Theme changed to ${btn.dataset.theme}`, 'info');
+        });
+      });
+      document.getElementById('customBgPicker').addEventListener('input', e => {
+        applyTheme('custom', e.target.value, true);
+      });
+      document.getElementById('btnResetTheme').addEventListener('click', () => {
+        applyTheme('slate', '#f1f5f9', true);
+        showToast('Theme reset to Slate', 'info');
+      });
+
+      // WhatsApp options
+      ['optBold', 'optOnlyRunning', 'optEmoji'].forEach(id => {
+        document.getElementById(id).addEventListener('change', () => {
+          saveSettings();
+          onFormChanged();
+        });
+      });
+      document.getElementById('mdPhone').addEventListener('change', saveSettings);
+
+      // Action buttons
+      document.getElementById('btnSaveReport').addEventListener('click', () => saveCurrentReport(false));
+      document.getElementById('btnCopyMsg').addEventListener('click', () => {
+        const rec = readFormAsRecord();
+        copyTextToClipboard(buildWhatsAppMessage(rec));
+      });
+      document.getElementById('btnSendWhatsApp').addEventListener('click', () => {
+        const rec = saveCurrentReport(true);
+        if (!rec) return;
+        const msg = buildWhatsAppMessage(rec);
+        showToast('Report saved! Opening WhatsApp...', 'success');
+        openWhatsApp(msg);
+      });
+
+      // Entry quick jump to Current Month dashboard
+      document.getElementById('btnEntryViewMonth').addEventListener('click', () => {
+        currentRange = 'month';
+        selectedDashMonth = '';
+        document.querySelectorAll('.range-btn').forEach(b => b.classList.toggle('active', b.dataset.range === 'month'));
+        switchTab('dashboard');
+      });
+
+      // Dashboard range buttons & month dropdown
+      document.querySelectorAll('.range-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.range-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentRange = btn.dataset.range;
+          selectedDashMonth = '';
+          const ds = document.getElementById('dashMonthSelect');
+          if (ds) ds.value = '';
+          renderDashboard();
+        });
+      });
+      document.getElementById('dashMonthSelect').addEventListener('change', e => {
+        if (!e.target.value) return;
+        selectedDashMonth = e.target.value;
+        currentRange = 'pick';
+        document.querySelectorAll('.range-btn').forEach(b => b.classList.remove('active'));
+        renderDashboard();
+      });
+
+      // History search, month filter & exports
+      document.getElementById('historySearch').addEventListener('input', renderHistory);
+      document.getElementById('btnHistoryCurrentMonth').addEventListener('click', () => {
+        const curYm = getCurrentMonthKey();
+        selectedHistoryMonth = (selectedHistoryMonth === curYm) ? 'all' : curYm;
+        renderHistory();
+      });
+      document.getElementById('historyMonthSelect').addEventListener('change', e => {
+        selectedHistoryMonth = e.target.value || 'all';
+        renderHistory();
+      });
+      document.getElementById('btnExportMonthCsv').addEventListener('click', () => {
+        const curYm = getCurrentMonthKey();
+        const recs = historyData.filter(r => r.date.startsWith(curYm));
+        exportCSV(recs, `kiln_report_${curYm}.csv`);
+      });
+      document.getElementById('btnExportCsv').addEventListener('click', () => exportCSV(historyData, 'kiln_morning_reports_all.csv'));
+
+      // Highlight initial active range button (Current Month)
+      document.querySelectorAll('.range-btn').forEach(b => b.classList.toggle('active', b.dataset.range === currentRange));
+      document.getElementById('btnExportJson').addEventListener('click', () => {
+        downloadBlob(JSON.stringify(historyData, null, 2), 'kiln_morning_backup.json', 'application/json');
+        showToast('JSON backup downloaded!', 'success');
+      });
+      document.getElementById('inputImportJson').addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (!Array.isArray(parsed)) throw new Error('Invalid format');
+            const map = {};
+            historyData.forEach(r => { if (r && r.date) map[r.date] = r; });
+            parsed.forEach(r => { if (r && r.date) map[r.date] = r; });
+            historyData = Object.values(map).sort((a, b) => a.date.localeCompare(b.date));
+            saveHistory();
+            renderHistory();
+            showToast(`Restored ${parsed.length} records!`, 'success');
+          } catch (err) {
+            showToast('Invalid JSON backup file.', 'error');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      // Delete modal
+      document.getElementById('btnCancelDelete').addEventListener('click', () => {
+        pendingDeleteDate = null;
+        document.getElementById('deleteModal').classList.add('hidden');
+      });
+      document.getElementById('btnConfirmDelete').addEventListener('click', () => {
+        if (pendingDeleteDate) {
+          historyData = historyData.filter(r => r.date !== pendingDeleteDate);
+          saveHistory();
+          renderHistory();
+          showToast(`Deleted ${fmtDateDisplay(pendingDeleteDate)}`, 'info');
+          pendingDeleteDate = null;
+        }
+        document.getElementById('deleteModal').classList.add('hidden');
+      });
+
+      // Start on latest date from history so user sees real numbers right away
+      const latestDate = historyData.length ? historyData[historyData.length - 1].date : new Date().toISOString().slice(0, 10);
+      loadDateIntoForm(latestDate);
+
+      // Show current time in preview bubble
+      const now = new Date();
+      document.getElementById('waTimestamp').textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' ✓✓';
+
+      if (window.lucide) lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
